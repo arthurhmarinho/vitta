@@ -27,14 +27,14 @@ export default async function AppHomePage() {
 
   const navItems: TopbarNavItem[] = isCoach
     ? [
-        { id: "turma", label: "Turma", icon: "users" },
-        { id: "treinos", label: "Treinos", icon: "dumbbell" },
-        { id: "biblioteca", label: "Biblioteca", icon: "library" },
+        { id: "turma", label: "Turma" },
+        { id: "treinos", label: "Treinos" },
+        { id: "biblioteca", label: "Biblioteca" },
       ]
     : [
-        { id: "hoje", label: "Hoje", icon: "clipboard" },
-        { id: "evolucao", label: "Evolução", icon: "trending" },
-        { id: "caderno", label: "Caderno", icon: "book" },
+        { id: "hoje", label: "Hoje" },
+        { id: "evolucao", label: "Evolução" },
+        { id: "caderno", label: "Caderno" },
       ];
 
   const sections = isCoach
@@ -42,7 +42,7 @@ export default async function AppHomePage() {
     : ["Treino de hoje", "Evolução", "Caderno"];
 
   return (
-    <div className="min-h-screen bg-vitta-paper text-vitta-ink">
+    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
       <AppTopbar
         role={role}
         mode="app"
@@ -58,23 +58,16 @@ export default async function AppHomePage() {
         }}
       />
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:px-6">
-        <section className="space-y-2">
-          <p className="font-mono text-xs font-medium text-vitta-ink/60">
-            Fase 0 · Fundação
-          </p>
-          <h1 className="text-balance text-3xl font-bold leading-[1.16] tracking-[-0.02em] sm:text-4xl">
+      <main className="mx-auto max-w-5xl space-y-5 px-6 py-6">
+        <section>
+          <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
             Olá, {displayName}
           </h1>
-          <p className="max-w-[65ch] text-pretty text-sm leading-[1.55] text-vitta-ink/75">
-            Sessão autenticada como{" "}
-            <span className="font-mono font-medium">{user.email}</span>
-            {profile?.handle ? (
-              <>
-                {" "}
-                · <span className="font-mono">@{profile.handle}</span>
-              </>
-            ) : null}
+          <p className="mt-0.5 text-xs text-vitta-ink/60">
+            {user.email}
+            {profile?.handle ? ` · @${profile.handle}` : ""}
+            {" · "}
+            {isCoach ? "Coach" : "Aluno"}
           </p>
         </section>
 
@@ -82,14 +75,10 @@ export default async function AppHomePage() {
           {sections.map((item) => (
             <div
               key={item}
-              className="rounded-2xl border border-vitta-mono bg-white p-6"
+              className="rounded-xl border border-vitta-ink/10 bg-white p-5"
             >
-              <p className="font-mono text-xs text-vitta-ink/55">
-                Em breve · Fase 1
-              </p>
-              <h2 className="mt-2 text-lg font-semibold leading-[1.25] tracking-[-0.01em]">
-                {item}
-              </h2>
+              <p className="font-mono text-xs text-vitta-ink/50">Em breve · Fase 1</p>
+              <h2 className="mt-1.5 text-sm font-semibold text-vitta-ink">{item}</h2>
             </div>
           ))}
         </section>

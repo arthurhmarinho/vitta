@@ -128,9 +128,9 @@ const LAST_FOUR_WEEKS = [
 ];
 
 const NAV_ITEMS: TopbarNavItem[] = [
-  { id: "hoje", label: "Hoje", icon: "clipboard" },
-  { id: "evolucao", label: "Evolução", icon: "trending" },
-  { id: "caderno", label: "Caderno", icon: "book" },
+  { id: "hoje", label: "Hoje" },
+  { id: "evolucao", label: "Evolução" },
+  { id: "caderno", label: "Caderno" },
 ];
 
 const STUDENT_USER = {
@@ -160,6 +160,9 @@ export function StudentPreviewClient() {
   const evolution =
     EVOLUTIONS.find((item) => item.id === selectedExerciseId) ?? EVOLUTIONS[0];
 
+  const completedInFourWeeks = LAST_FOUR_WEEKS.filter(Boolean).length;
+  const weekProgressPct = Math.min(100, Math.round((4 / preferences.weeklyGoal) * 100));
+
   function handleSelectNav(id: string) {
     setActiveNav(id);
     const target = document.getElementById(`aluno-${id}`);
@@ -167,7 +170,7 @@ export function StudentPreviewClient() {
   }
 
   return (
-    <div className="min-h-screen bg-vitta-paper text-vitta-ink">
+    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
       <AppTopbar
         role="student"
         mode="preview"
@@ -179,208 +182,166 @@ export function StudentPreviewClient() {
         onPreferencesChange={setPreferences}
       />
 
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 md:py-12">
+      <main className="mx-auto max-w-5xl space-y-5 px-6 py-6">
         <section
           id="aluno-hoje"
-          className="grid gap-6 md:grid-cols-[1.35fr_0.65fr] md:items-end"
+          className="flex flex-wrap items-center justify-between gap-4"
         >
-          <div className="space-y-2">
-            <p className="font-mono text-xs font-medium text-vitta-ink/60">
-              Segunda-feira · Inferiores A
-            </p>
-            <h1 className="text-balance text-3xl font-bold leading-[1.16] tracking-[-0.02em] sm:text-4xl">
-              Hoje é dia de perna, Marina
+          <div>
+            <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
+              Inferiores A · Marina
             </h1>
-            <p className="max-w-[60ch] text-pretty text-base leading-[1.55] text-vitta-ink/75">
-              Consulte metas, cargas de referência e observações do seu coach antes de entrar na
-              academia — ou acompanhe sua evolução direto pelo navegador.
+            <p className="mt-0.5 text-xs text-vitta-ink/60">
+              Segunda-feira · 4 exercícios · ~55 min
             </p>
           </div>
 
-          <div className="rounded-2xl bg-vitta-ink p-5 text-vitta-paper">
-            <p className="font-mono text-xs font-medium text-vitta-volt">
-              Meta da semana
-            </p>
-            <div className="mt-2 flex items-baseline justify-between gap-4">
-              <p className="text-3xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
-                4 / {preferences.weeklyGoal}
-              </p>
-              <span className="font-mono text-xs text-vitta-mono tabular-nums">
-                ~55 min estimados
-              </span>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs text-vitta-ink/65 tabular-nums">
+              4/{preferences.weeklyGoal} na semana
+            </span>
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-vitta-ink/10">
+              <div
+                className="h-full rounded-full bg-vitta-orange"
+                style={{ width: `${weekProgressPct}%` }}
+              />
             </div>
           </div>
         </section>
 
-        {/* Seção Sua evolução em destaque com gráfico de linha e seletor em cards horizontais sem quebra */}
-        <section id="aluno-evolucao" className="space-y-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
-              Sua evolução
-            </h2>
-            <p className="text-sm text-vitta-ink/70">
-              Escolha um exercício para acompanhar carga e PSE médio nas últimas 6 semanas
-            </p>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-8">
+            <section id="aluno-evolucao">
+              <LoadRpeChart
+                title={evolution.name}
+                points={evolution.points}
+                unit={preferences.unit}
+                accent="orange"
+                comparison={`${formatWeight(evolution.beforeKg, preferences.unit)} → ${formatWeight(evolution.nowKg, preferences.unit)}`}
+                summaryDelta={`+${formatWeight(evolution.deltaKg, preferences.unit)}`}
+                footerNote={`PSE médio ${evolution.avgRpe} · 6 semanas`}
+                headerTabs={EVOLUTIONS.map((item) => {
+                  const active = item.id === evolution.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedExerciseId(item.id)}
+                      aria-pressed={active}
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? "bg-vitta-ink/5 text-vitta-ink"
+                          : "text-vitta-ink/55 hover:text-vitta-ink"
+                      }`}
+                    >
+                      {item.name}
+                    </button>
+                  );
+                })}
+              />
+            </section>
+
+            <section
+              id="aluno-caderno"
+              className="overflow-hidden rounded-xl border border-vitta-ink/10 bg-white"
+            >
+              <div className="flex items-center justify-between border-b border-vitta-ink/10 px-4 py-3">
+                <h2 className="text-sm font-semibold text-vitta-ink">Plano do treino</h2>
+                <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+                  13 séries
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[460px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-vitta-ink/10 text-xs text-vitta-ink/50">
+                      <th className="px-4 py-2.5 font-medium">Exercício</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Séries</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Carga</th>
+                      <th className="px-4 py-2.5 text-right font-medium">PSE</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-vitta-ink/[0.06]">
+                    {TODAY_EXERCISES.map((exercise) => {
+                      const isSelected = selectedExerciseId === exercise.id;
+                      return (
+                        <tr
+                          key={exercise.id}
+                          tabIndex={0}
+                          onClick={() => setSelectedExerciseId(exercise.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedExerciseId(exercise.id);
+                            }
+                          }}
+                          className={`cursor-pointer outline-none transition-colors focus-visible:bg-[#F7F5F0] ${
+                            isSelected ? "bg-[#F7F5F0]/80" : "hover:bg-[#F7F5F0]/45"
+                          }`}
+                        >
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-vitta-ink">{exercise.name}</p>
+                            <p className="mt-0.5 text-xs text-vitta-ink/55">
+                              {exercise.lastNote}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-xs text-vitta-ink/80 tabular-nums">
+                            {exercise.target}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono text-xs font-medium text-vitta-ink tabular-nums">
+                            {formatWeight(exercise.loadKg, preferences.unit)}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono text-xs text-vitta-ink/70 tabular-nums">
+                            {exercise.rpe}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
-          <div
-            className="flex flex-nowrap gap-3 overflow-x-auto pb-1"
-            role="tablist"
-            aria-label="Selecionar exercício"
-          >
-            {EVOLUTIONS.map((item) => {
-              const active = item.id === evolution.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedExerciseId(item.id)}
-                  className={`flex min-h-[48px] shrink-0 flex-col items-start justify-center rounded-xl border px-4 py-2.5 text-left whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/30 ${
-                    active
-                      ? "border-vitta-ink bg-vitta-ink text-vitta-paper"
-                      : "border-vitta-mono bg-white text-vitta-ink hover:border-vitta-ink/40"
-                  }`}
-                >
-                  <span className="text-sm font-semibold leading-[1.25]">
-                    {item.name}
-                  </span>
-                  <span
-                    className={`mt-0.5 font-mono text-xs tabular-nums ${
-                      active ? "text-vitta-volt" : "text-vitta-ink/60"
-                    }`}
-                  >
-                    +{formatWeight(item.deltaKg, preferences.unit)} em 6 sem
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <LoadRpeChart
-            title={evolution.name}
-            eyebrow="Progressão · 6 semanas"
-            points={evolution.points}
-            unit={preferences.unit}
-            summaryDelta={`+${formatWeight(evolution.deltaKg, preferences.unit)} em 6 semanas`}
-            comparison={`${formatWeight(evolution.beforeKg, preferences.unit)} → ${formatWeight(evolution.nowKg, preferences.unit)}`}
-            footerLabel="PSE médio no período"
-            footerValue={`PSE ${evolution.avgRpe}`}
-          />
-        </section>
-
-        <section
-          id="aluno-caderno"
-          className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]"
-        >
-          <div className="overflow-hidden rounded-2xl border border-vitta-mono bg-white">
-            <div className="flex items-center justify-between border-b border-vitta-mono px-6 py-4">
-              <h2 className="text-lg font-semibold leading-[1.25] tracking-[-0.01em]">
-                Plano do treino
-              </h2>
-              <span className="font-mono text-xs text-vitta-ink/55 tabular-nums">
-                4 exercícios · 13 séries
-              </span>
+          <aside className="space-y-5 lg:col-span-4">
+            <div className="rounded-xl border border-vitta-ink/10 border-l-2 border-l-vitta-blue bg-white p-4">
+              <p className="text-xs font-medium text-vitta-ink/60">Recado do coach</p>
+              <p className="mt-2 text-pretty text-sm leading-[1.5] text-vitta-ink/85">
+                “Se as duas primeiras séries do Agachamento saírem com folga, pode subir para{" "}
+                {formatWeight(87.5, preferences.unit)} na terceira. Anota qualquer incômodo no
+                joelho.”
+              </p>
+              <p className="mt-2.5 text-xs text-vitta-ink/50">Coach Arthur · hoje</p>
             </div>
 
-            <ul className="divide-y divide-vitta-mono/50">
-              {TODAY_EXERCISES.map((exercise, index) => (
-                <li
-                  key={exercise.id}
-                  tabIndex={0}
-                  onClick={() => setSelectedExerciseId(exercise.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      setSelectedExerciseId(exercise.id);
-                    }
-                  }}
-                  className={`flex cursor-pointer flex-col gap-3 px-6 py-5 outline-none transition-colors focus-visible:bg-vitta-paper sm:flex-row sm:items-start sm:justify-between ${
-                    selectedExerciseId === exercise.id
-                      ? "bg-vitta-paper/75"
-                      : "hover:bg-vitta-paper/40"
-                  }`}
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs font-medium text-vitta-ink/50 tabular-nums">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <h3 className="text-base font-semibold leading-[1.25] tracking-[-0.01em]">
-                        {exercise.name}
-                      </h3>
-                    </div>
-                    <p className="max-w-[52ch] pl-6 text-pretty text-sm leading-[1.5] text-vitta-ink/70">
-                      {exercise.lastNote}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-5 pl-6 font-mono text-sm tabular-nums sm:pl-0">
-                    <div className="text-left sm:text-right">
-                      <p className="text-xs text-vitta-ink/50">Séries</p>
-                      <p className="font-semibold text-vitta-ink">{exercise.target}</p>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-xs text-vitta-ink/50">Meta</p>
-                      <p className="font-semibold text-vitta-orange">
-                        {formatWeight(exercise.loadKg, preferences.unit)}
-                      </p>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-xs text-vitta-ink/50">PSE</p>
-                      <p className="font-semibold text-vitta-ink">{exercise.rpe}</p>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-vitta-mono bg-white p-6">
-              <p className="font-mono text-xs font-medium text-vitta-ink/60">
-                Consistência · 4 semanas
-              </p>
-              <p className="mt-2 text-2xl font-semibold leading-[1.2] tracking-[-0.015em]">
-                Você está mais forte
-              </p>
-              <p className="mt-1.5 text-pretty text-sm leading-[1.5] text-vitta-ink/75">
-                +{formatWeight(12.5, preferences.unit)} no Agachamento livre desde o mês passado,
-                mantendo PSE médio de{" "}
-                <span className="font-mono font-semibold tabular-nums">8,2</span>.
+            <div className="rounded-xl border border-vitta-ink/10 bg-white p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-vitta-ink/60">Consistência</p>
+                <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+                  4 semanas
+                </span>
+              </div>
+              <p className="mt-1 text-sm font-semibold text-vitta-ink tabular-nums">
+                {completedInFourWeeks} de {preferences.weeklyGoal * 4} treinos
               </p>
 
               <div
-                className="mt-5 grid grid-cols-7 gap-2"
+                className="mt-3 grid grid-cols-7 gap-1.5"
                 aria-label="Calendário de treinos das últimas 4 semanas"
               >
                 {LAST_FOUR_WEEKS.map((done, i) => (
                   <div
                     key={i}
-                    className={`aspect-square rounded-md ${
-                      done ? "bg-vitta-orange" : "bg-vitta-mono/40"
+                    className={`h-5 w-full rounded-[4px] ${
+                      done ? "bg-vitta-orange" : "bg-vitta-ink/[0.08]"
                     }`}
                   />
                 ))}
               </div>
             </div>
-
-            <div className="rounded-2xl bg-vitta-blue p-6 text-vitta-paper">
-              <p className="font-mono text-xs font-medium text-vitta-paper/80">
-                Recado do coach
-              </p>
-              <p className="mt-2 text-pretty text-sm leading-[1.55] text-vitta-paper/95">
-                “Se as duas primeiras séries do Agachamento saírem com folga, pode subir para{" "}
-                {formatWeight(87.5, preferences.unit)} na terceira. Anota qualquer incômodo no
-                joelho.”
-              </p>
-              <p className="mt-3 font-mono text-xs text-vitta-volt">
-                — Coach Arthur · hoje
-              </p>
-            </div>
-          </div>
-        </section>
+          </aside>
+        </div>
       </main>
     </div>
   );
