@@ -133,4 +133,42 @@ describe("/api/v1/me route handlers", () => {
       data: { profile: updated },
     });
   });
+
+  it("PATCH accepts https avatar_url and rejects http avatar_url", async () => {
+    const avatarUrl =
+      "https://neezmrcznltmraphosrf.supabase.co/storage/v1/object/public/avatars/user-1/avatar.png";
+    const updated = { ...sampleProfile, avatar_url: avatarUrl };
+
+    mockedAuth.mockResolvedValueOnce({
+      user: { id: "user-1", email: "marina@vitta.app" },
+      supabase: makeUpdateSupabase({ data: updated, error: null }),
+    } as never);
+
+    const okRes = await PATCH(
+      new Request("http://localhost/api/v1/me", {
+        method: "PATCH",
+        body: JSON.stringify({ avatar_url: avatarUrl }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    await expect(okRes.json()).resolves.toEqual({
+      ok: true,
+      data: { profile: updated },
+    });
+
+    mockedAuth.mockResolvedValueOnce({
+      user: { id: "user-1", email: "marina@vitta.app" },
+      supabase: makeUpdateSupabase({ data: updated, error: null }),
+    } as never);
+
+    const badRes = await PATCH(
+      new Request("http://localhost/api/v1/me", {
+        method: "PATCH",
+        body: JSON.stringify({ avatar_url: "http://example.com/a.png" }),
+      })
+    );
+    expect(badRes.status).toBe(400);
+    const badBody = await badRes.json();
+    expect(badBody.error.code).toBe("VALIDATION_ERROR");
+  });
 });

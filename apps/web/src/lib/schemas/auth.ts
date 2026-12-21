@@ -26,6 +26,14 @@ export const handleSchema = z
     "Handle deve ter 3 a 24 caracteres (letras minúsculas, números ou _)."
   );
 
+export const avatarUrlSchema = z
+  .string()
+  .trim()
+  .url("URL de avatar inválida.")
+  .refine((value) => value.startsWith("https://"), {
+    message: "A URL do avatar deve usar HTTPS.",
+  });
+
 export const updateProfileSchema = z
   .object({
     full_name: z
@@ -35,12 +43,17 @@ export const updateProfileSchema = z
       .max(80, "Nome muito longo (máx. 80 caracteres).")
       .optional(),
     handle: handleSchema.nullable().optional(),
+    avatar_url: avatarUrlSchema.nullable().optional(),
   })
   .strict()
   .refine(
-    (data) => data.full_name !== undefined || data.handle !== undefined,
+    (data) =>
+      data.full_name !== undefined ||
+      data.handle !== undefined ||
+      data.avatar_url !== undefined,
     {
-      message: "Informe ao menos um campo para atualizar (full_name ou handle).",
+      message:
+        "Informe ao menos um campo para atualizar (full_name, handle ou avatar_url).",
     }
   );
 
