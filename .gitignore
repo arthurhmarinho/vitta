@@ -1,0 +1,38 @@
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Node / Next.js / Vercel
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Kotlin / Android / Gradle
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Sistema / Logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
