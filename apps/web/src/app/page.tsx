@@ -1,20 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
-const SEAL_SPOKES = [
-  { angle: 0, length: 68 },
-  { angle: 30, length: 92 },
-  { angle: 60, length: 56 },
-  { angle: 90, length: 100 },
-  { angle: 120, length: 78 },
-  { angle: 150, length: 64 },
-  { angle: 180, length: 96 },
-  { angle: 210, length: 52 },
-  { angle: 240, length: 88 },
-  { angle: 270, length: 74 },
-  { angle: 300, length: 98 },
-  { angle: 330, length: 60 },
+const SEAL_SPOKE_COUNT = 36;
+const SEAL_LENGTHS = [
+  58, 76, 62, 88, 70, 96, 54, 82, 66, 94, 74, 60,
+  92, 68, 86, 56, 78, 98, 64, 84, 72, 90, 62, 80,
+  96, 66, 88, 54, 74, 92, 60, 82, 68, 94, 72, 64,
 ];
+
+const SEAL_SPOKES = Array.from({ length: SEAL_SPOKE_COUNT }, (_, index) => ({
+  angle: index * (360 / SEAL_SPOKE_COUNT),
+  length: SEAL_LENGTHS[index % SEAL_LENGTHS.length],
+}));
 
 export default function LandingPage() {
   return (
@@ -35,13 +33,13 @@ export default function LandingPage() {
           <nav className="flex items-center gap-6 text-sm font-medium">
             <Link
               href="/login"
-              className="text-vitta-paper/80 transition-colors hover:text-vitta-paper"
+              className="whitespace-nowrap text-vitta-paper/80 transition-colors hover:text-vitta-paper"
             >
               Entrar
             </Link>
             <Link
               href="/cadastro"
-              className="rounded-full bg-vitta-orange px-4 py-2 font-semibold text-vitta-ink transition-opacity hover:opacity-90"
+              className="whitespace-nowrap rounded-xl bg-vitta-orange px-4 py-2 font-medium text-vitta-ink transition-opacity hover:opacity-90"
             >
               Criar conta
             </Link>
@@ -49,112 +47,113 @@ export default function LandingPage() {
               href="https://github.com/arthurhmarinho/vitta"
               target="_blank"
               rel="noreferrer"
-              className="hidden font-mono text-xs text-vitta-mono transition-colors hover:text-vitta-paper sm:inline"
+              className="hidden whitespace-nowrap font-mono text-xs text-vitta-mono transition-colors hover:text-vitta-paper sm:inline"
             >
               GitHub
             </a>
           </nav>
         </header>
 
-        <main className="flex flex-1 flex-col justify-center gap-14 py-14 md:py-20">
+        <main className="flex flex-1 flex-col justify-center gap-16 py-14 md:py-20">
           <section className="grid items-center gap-10 md:grid-cols-[1.25fr_0.75fr]">
             <div className="space-y-6">
-              <h1 className="text-5xl font-bold leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl">
+              <h1 className="text-balance text-5xl font-bold leading-[1.06] tracking-[-0.02em] sm:text-6xl lg:text-7xl">
                 <span className="block text-vitta-paper">Treino é</span>
                 <span className="block text-vitta-orange">código aberto.</span>
               </h1>
 
-              <p className="max-w-lg text-base leading-relaxed text-vitta-mono sm:text-lg">
+              <p className="max-w-[54ch] text-pretty text-base leading-[1.55] text-vitta-mono sm:text-lg">
                 Plataforma web para coaches e personais acompanharem a turma com dados reais, e
                 caderno Android de progressão de carga série a série.
               </p>
 
-              <div className="inline-flex max-w-full items-center overflow-x-auto rounded-2xl border border-vitta-mono/25 bg-black/30 px-4 py-3 font-mono text-xs text-vitta-volt sm:text-sm">
+              <div className="inline-flex max-w-full items-center overflow-x-auto rounded-xl border border-vitta-mono/25 bg-black/30 px-4 py-3 font-mono text-xs leading-[1.4] text-vitta-volt sm:text-sm">
                 <code>git clone https://github.com/arthurhmarinho/vitta</code>
               </div>
             </div>
 
             <div className="flex justify-center md:justify-end" aria-hidden="true">
-              <svg
-                viewBox="0 0 260 260"
-                className="h-56 w-56 sm:h-64 sm:w-64"
-              >
-                <circle
-                  cx="130"
-                  cy="130"
-                  r="116"
-                  fill="none"
-                  stroke="#D9D3C8"
-                  strokeOpacity="0.2"
-                  strokeWidth="1.5"
-                />
+              <svg viewBox="0 0 260 260" className="h-60 w-60 sm:h-68 sm:w-68">
                 {SEAL_SPOKES.map((spoke) => {
                   const rad = (spoke.angle * Math.PI) / 180;
-                  const x1 = 130 + Math.cos(rad) * 26;
-                  const y1 = 130 + Math.sin(rad) * 26;
-                  const x2 = 130 + Math.cos(rad) * (26 + spoke.length * 0.78);
-                  const y2 = 130 + Math.sin(rad) * (26 + spoke.length * 0.78);
+                  const inner = 24;
+                  const outer = inner + spoke.length * 0.96;
                   return (
                     <line
                       key={spoke.angle}
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
+                      x1={130 + Math.cos(rad) * inner}
+                      y1={130 + Math.sin(rad) * inner}
+                      x2={130 + Math.cos(rad) * outer}
+                      y2={130 + Math.sin(rad) * outer}
                       stroke="#D7FF3E"
-                      strokeWidth="8"
+                      strokeWidth="3.2"
                       strokeLinecap="round"
                     />
                   );
                 })}
-                <circle cx="130" cy="130" r="18" fill="#FF4D1F" />
+                <circle cx="130" cy="130" r="16" fill="#FF4D1F" />
               </svg>
             </div>
           </section>
 
           <section className="grid gap-5 md:grid-cols-3">
             <Link
-              href="/login"
-              className="group flex flex-col justify-between gap-10 rounded-3xl bg-vitta-volt p-7 text-vitta-ink transition-transform hover:-translate-y-0.5"
+              href="/preview/coach"
+              className="group flex flex-col justify-between gap-10 rounded-2xl bg-vitta-volt p-6 text-vitta-ink transition-opacity hover:opacity-95"
             >
               <div className="space-y-2">
-                <p className="font-mono text-xs font-medium">coach</p>
-                <h2 className="text-2xl font-bold tracking-tight">Para coaches</h2>
-                <p className="text-sm leading-relaxed text-vitta-ink/80">
+                <p className="font-mono text-xs font-medium text-vitta-ink/70">Coach</p>
+                <h2 className="text-balance text-2xl font-semibold leading-[1.2] tracking-[-0.015em]">
+                  Para coaches
+                </h2>
+                <p className="text-pretty text-sm leading-[1.5] text-vitta-ink/80">
                   Visão rápida da turma, montagem de treinos e leitura clara de Carga × PSE médio.
                 </p>
               </div>
-              <span className="font-mono text-sm font-semibold">→ abrir o painel</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-sm font-medium">
+                Abrir o painel
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </span>
             </Link>
 
             <Link
-              href="/cadastro"
-              className="group flex flex-col justify-between gap-10 rounded-3xl bg-vitta-blue p-7 text-vitta-paper transition-transform hover:-translate-y-0.5"
+              href="/preview/aluno"
+              className="group flex flex-col justify-between gap-10 rounded-2xl bg-vitta-blue p-6 text-vitta-paper transition-opacity hover:opacity-95"
             >
               <div className="space-y-2">
-                <p className="font-mono text-xs font-medium text-vitta-paper/80">aluno</p>
-                <h2 className="text-2xl font-bold tracking-tight">Para alunos</h2>
-                <p className="text-sm leading-relaxed text-vitta-paper/85">
+                <p className="font-mono text-xs font-medium text-vitta-paper/80">Aluno</p>
+                <h2 className="text-balance text-2xl font-semibold leading-[1.2] tracking-[-0.015em]">
+                  Para alunos
+                </h2>
+                <p className="text-pretty text-sm leading-[1.5] text-vitta-paper/85">
                   Caderno de progressão feito para usar entre séries, com carga, reps, PSE e notas.
                 </p>
               </div>
-              <span className="font-mono text-sm font-semibold">→ começar</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-sm font-medium">
+                Ver preview
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </span>
             </Link>
 
             <a
               href="https://github.com/arthurhmarinho/vitta"
               target="_blank"
               rel="noreferrer"
-              className="group flex flex-col justify-between gap-10 rounded-3xl bg-vitta-paper p-7 text-vitta-ink transition-transform hover:-translate-y-0.5"
+              className="group flex flex-col justify-between gap-10 rounded-2xl bg-vitta-paper p-6 text-vitta-ink transition-opacity hover:opacity-95"
             >
               <div className="space-y-2">
-                <p className="font-mono text-xs font-medium text-vitta-ink/60">mit</p>
-                <h2 className="text-2xl font-bold tracking-tight">Para devs</h2>
-                <p className="text-sm leading-relaxed text-vitta-ink/80">
+                <p className="font-mono text-xs font-medium text-vitta-ink/60">MIT</p>
+                <h2 className="text-balance text-2xl font-semibold leading-[1.2] tracking-[-0.015em]">
+                  Para devs
+                </h2>
+                <p className="text-pretty text-sm leading-[1.5] text-vitta-ink/80">
                   Código aberto, migrações SQL versionadas, RLS estrita e API REST tipada com Zod.
                 </p>
               </div>
-              <span className="font-mono text-sm font-semibold">→ GitHub</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-sm font-medium">
+                GitHub
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </span>
             </a>
           </section>
         </main>

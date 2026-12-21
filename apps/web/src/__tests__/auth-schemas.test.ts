@@ -35,6 +35,17 @@ describe("auth schemas", () => {
     expect(updateProfileSchema.safeParse({ handle: "arthur_01" }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ handle: null }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ handle: "INVALID!" }).success).toBe(false);
+    expect(
+      updateProfileSchema.safeParse({
+        avatar_url: "https://neezmrcznltmraphosrf.supabase.co/storage/v1/object/public/avatars/u/avatar.png",
+      }).success
+    ).toBe(true);
+    expect(updateProfileSchema.safeParse({ avatar_url: null }).success).toBe(true);
+    expect(
+      updateProfileSchema.safeParse({
+        avatar_url: "http://insecure.example.com/avatar.png",
+      }).success
+    ).toBe(false);
     expect(updateProfileSchema.safeParse({ role: "coach" }).success).toBe(false);
   });
 });

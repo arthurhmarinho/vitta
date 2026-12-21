@@ -17,5 +17,9 @@ body {
   background-color: var(--color-vitta-paper);
   color: var(--color-vitta-ink);
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--color-vitta-volt);
+  color: var(--color-vitta-ink);
 }

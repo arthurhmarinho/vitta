@@ -73,7 +73,7 @@ export function SignupForm() {
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-xl border border-vitta-orange/40 bg-vitta-orange/10 px-4 py-3 text-sm text-vitta-ink"
+          className="text-pretty rounded-xl border border-vitta-orange/40 bg-vitta-orange/10 px-4 py-3 text-sm leading-[1.5] text-vitta-ink"
         >
           {errorMessage}
         </div>
@@ -82,7 +82,7 @@ export function SignupForm() {
       {successMessage ? (
         <div
           role="status"
-          className="rounded-xl border border-vitta-blue/30 bg-vitta-blue/10 px-4 py-3 text-sm text-vitta-ink"
+          className="text-pretty rounded-xl border border-vitta-blue/30 bg-vitta-blue/10 px-4 py-3 text-sm leading-[1.5] text-vitta-ink"
         >
           {successMessage}
         </div>
@@ -146,7 +146,7 @@ export function SignupForm() {
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
           placeholder="Seu nome"
-          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-sm text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink"
+          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-base text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink sm:text-sm"
         />
       </div>
 
@@ -163,7 +163,7 @@ export function SignupForm() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="voce@exemplo.com"
-          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-sm text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink"
+          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-base text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink sm:text-sm"
         />
       </div>
 
@@ -180,7 +180,7 @@ export function SignupForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="Mínimo de 6 caracteres"
-          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-sm text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink"
+          className="w-full rounded-xl border border-vitta-mono bg-white px-4 py-3 text-base text-vitta-ink outline-none transition-colors placeholder:text-vitta-ink/40 focus:border-vitta-ink sm:text-sm"
         />
       </div>
 
@@ -189,12 +189,15 @@ export function SignupForm() {
         disabled={isSubmitting}
         className="w-full rounded-xl bg-vitta-ink px-4 py-3 text-sm font-semibold text-vitta-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isSubmitting ? "Criando conta..." : "Criar conta"}
+        {isSubmitting ? "Criando conta…" : "Criar conta"}
       </button>
 
-      <p className="text-center text-sm text-vitta-ink/70">
+      <p className="text-center text-sm leading-[1.5] text-vitta-ink/70">
         Já tem conta?{" "}
-        <Link href="/login" className="font-semibold text-vitta-orange hover:underline">
+        <Link
+          href="/login"
+          className="font-semibold text-vitta-orange underline-offset-4 hover:underline"
+        >
           Entrar
         </Link>
       </p>

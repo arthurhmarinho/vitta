@@ -44,12 +44,19 @@ export async function PATCH(request: Request) {
     return body.response;
   }
 
-  const updates: { full_name?: string; handle?: string | null } = {};
+  const updates: {
+    full_name?: string;
+    handle?: string | null;
+    avatar_url?: string | null;
+  } = {};
   if (body.data.full_name !== undefined) {
     updates.full_name = body.data.full_name;
   }
   if (body.data.handle !== undefined) {
     updates.handle = body.data.handle;
+  }
+  if (body.data.avatar_url !== undefined) {
+    updates.avatar_url = body.data.avatar_url;
   }
 
   const { data: profile, error } = await ctx.supabase
