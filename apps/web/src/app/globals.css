@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-vitta-orange: #ff4d1f;
+  --color-vitta-ink: #14110f;
+  --color-vitta-paper: #f4efe6;
+  --color-vitta-blue: #2b3bff;
+  --color-vitta-volt: #d7ff3e;
+  --color-vitta-mono: #d9d3c8;
+
+  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--color-vitta-paper);
+  color: var(--color-vitta-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
