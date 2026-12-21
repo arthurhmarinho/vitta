@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   UserMenu,
-  type UserPreferences,
   type UserProfileData,
 } from "@/components/layout/user-menu";
 
@@ -21,8 +20,6 @@ type AppTopbarProps = {
   onSelectNav?: (id: string) => void;
   user: UserProfileData;
   mode: "app" | "preview";
-  preferences?: UserPreferences;
-  onPreferencesChange?: (prefs: UserPreferences) => void;
 };
 
 export function AppTopbar({
@@ -32,13 +29,11 @@ export function AppTopbar({
   onSelectNav,
   user,
   mode,
-  preferences,
-  onPreferencesChange,
 }: AppTopbarProps) {
   const isCoach = role === "coach";
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-vitta-ink/10 bg-white">
+    <header className="sticky top-0 z-30 h-14 border-b border-[var(--app-border)] bg-[var(--app-surface)]">
       <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-4 px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -53,12 +48,12 @@ export function AppTopbar({
               height={22}
               className="h-[22px] w-[22px]"
             />
-            <span className="text-sm font-semibold tracking-[-0.01em] text-vitta-ink">
+            <span className="text-sm font-semibold tracking-[-0.01em] text-[var(--app-fg)]">
               Vitta
             </span>
           </Link>
 
-          <span className="hidden text-xs text-vitta-ink/25 sm:inline" aria-hidden="true">
+          <span className="hidden text-xs text-[var(--app-fg-muted)] sm:inline" aria-hidden="true">
             /
           </span>
 
@@ -70,8 +65,8 @@ export function AppTopbar({
               const active = item.id === activeNavId;
               const classes = `whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${
                 active
-                  ? "bg-vitta-ink/5 font-medium text-vitta-ink"
-                  : "text-vitta-ink/60 hover:bg-vitta-ink/[0.03] hover:text-vitta-ink"
+                  ? "bg-[var(--app-surface-muted)] font-medium text-[var(--app-fg)]"
+                  : "text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)]/60 hover:text-[var(--app-fg)]"
               }`;
 
               if (item.href) {
@@ -98,13 +93,13 @@ export function AppTopbar({
 
         <div className="flex shrink-0 items-center gap-3">
           {mode === "preview" ? (
-            <div className="inline-flex h-7 items-center rounded-md border border-vitta-ink/10 bg-[#F7F5F0] p-0.5 text-xs">
+            <div className="inline-flex h-7 items-center rounded-md border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5 text-xs">
               <Link
                 href="/preview/coach"
                 className={`whitespace-nowrap rounded px-2 py-0.5 font-medium transition-colors ${
                   isCoach
-                    ? "bg-white text-vitta-ink shadow-[0_1px_1px_rgba(20,17,15,0.06)]"
-                    : "text-vitta-ink/55 hover:text-vitta-ink"
+                    ? "bg-[var(--app-surface)] text-[var(--app-fg)] shadow-[0_1px_1px_rgba(20,17,15,0.06)]"
+                    : "text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
                 }`}
               >
                 Coach
@@ -113,8 +108,8 @@ export function AppTopbar({
                 href="/preview/aluno"
                 className={`whitespace-nowrap rounded px-2 py-0.5 font-medium transition-colors ${
                   !isCoach
-                    ? "bg-white text-vitta-ink shadow-[0_1px_1px_rgba(20,17,15,0.06)]"
-                    : "text-vitta-ink/55 hover:text-vitta-ink"
+                    ? "bg-[var(--app-surface)] text-[var(--app-fg)] shadow-[0_1px_1px_rgba(20,17,15,0.06)]"
+                    : "text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
                 }`}
               >
                 Aluno
@@ -122,12 +117,7 @@ export function AppTopbar({
             </div>
           ) : null}
 
-          <UserMenu
-            user={user}
-            mode={mode}
-            preferences={preferences}
-            onPreferencesChange={onPreferencesChange}
-          />
+          <UserMenu user={user} mode={mode} />
         </div>
       </div>
     </header>

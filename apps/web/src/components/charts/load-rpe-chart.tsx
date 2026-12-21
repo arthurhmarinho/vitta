@@ -130,17 +130,17 @@ export function LoadRpeChart({
           }`;
 
   return (
-    <div className="rounded-xl border border-vitta-ink/10 bg-white p-5">
+    <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h2 className="text-sm font-semibold text-vitta-ink">{title}</h2>
+          <h2 className="text-sm font-semibold text-[var(--app-fg)]">{title}</h2>
           {comparison ? (
-            <span className="font-mono text-xs text-vitta-ink/55 tabular-nums">
+            <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
               {comparison}
             </span>
           ) : null}
           {summaryDelta ? (
-            <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 tabular-nums">
+            <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
               {summaryDelta}
             </span>
           ) : null}
@@ -151,16 +151,16 @@ export function LoadRpeChart({
             type="button"
             onClick={() => setShowRpe((prev) => !prev)}
             aria-pressed={showRpe}
-            className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 font-mono text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/20 ${
+            className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 font-mono text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border)] ${
               showRpe
-                ? "border-vitta-ink/15 bg-vitta-ink/[0.04] text-vitta-ink"
-                : "border-vitta-ink/10 bg-white text-vitta-ink/45 hover:text-vitta-ink/70"
+                ? "border-[var(--app-border)] bg-[var(--app-surface-muted)] text-[var(--app-fg)]"
+                : "border-[var(--app-border)] bg-transparent text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
             }`}
           >
             <span
               className="h-0.5 w-3"
               style={{
-                borderTop: `1.5px dashed ${showRpe ? accentHex : "#14110F40"}`,
+                borderTop: `1.5px dashed ${showRpe ? accentHex : "var(--app-fg-muted)"}`,
               }}
               aria-hidden="true"
             />
@@ -170,7 +170,7 @@ export function LoadRpeChart({
       </div>
 
       {headerTabs ? (
-        <div className="mt-3 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-vitta-ink/10 pb-2.5">
+        <div className="mt-3 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[var(--app-border)] pb-2.5">
           {headerTabs}
         </div>
       ) : null}
@@ -194,8 +194,7 @@ export function LoadRpeChart({
                   y1={y}
                   x2={SVG_WIDTH - PAD_RIGHT}
                   y2={y}
-                  stroke="#14110F"
-                  strokeOpacity={ratio === 0 ? 0.14 : 0.08}
+                  style={{ stroke: "var(--app-chart-grid)" }}
                   strokeWidth="1"
                 />
                 <text
@@ -203,7 +202,8 @@ export function LoadRpeChart({
                   y={y + 4}
                   textAnchor="end"
                   fontSize="11"
-                  className="fill-vitta-ink/45 font-mono tabular-nums"
+                  style={{ fill: "var(--app-fg-muted)" }}
+                  className="font-mono tabular-nums"
                 >
                   {unit === "lb" ? Math.round(loadTick) : loadTick.toFixed(0)}
                 </text>
@@ -214,7 +214,7 @@ export function LoadRpeChart({
                     textAnchor="start"
                     fontSize="11"
                     fill={accentHex}
-                    fillOpacity="0.75"
+                    fillOpacity="0.85"
                     className="font-mono tabular-nums"
                   >
                     {rpeTick.toFixed(0)}
@@ -230,18 +230,21 @@ export function LoadRpeChart({
               y1={PAD_TOP}
               x2={activeLoadCoord.x}
               y2={PAD_TOP + PLOT_HEIGHT}
-              stroke="#14110F"
-              strokeOpacity="0.16"
+              style={{ stroke: "var(--app-fg-muted)" }}
+              strokeOpacity="0.4"
               strokeDasharray="3 3"
               strokeWidth="1"
             />
           ) : null}
 
-          <path d={buildAreaPath(loadCoords)} fill="#14110F" fillOpacity="0.05" />
+          <path
+            d={buildAreaPath(loadCoords)}
+            style={{ fill: "var(--app-chart-area)" }}
+          />
 
           <polyline
             fill="none"
-            stroke="#14110F"
+            style={{ stroke: "var(--app-chart-line)" }}
             strokeWidth="2"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -282,8 +285,10 @@ export function LoadRpeChart({
                 cx={pt.x}
                 cy={pt.y}
                 r={isSelected ? 4.5 : 3.5}
-                fill={isSelected ? accentHex : "#FFFFFF"}
-                stroke={isSelected ? accentHex : "#14110F"}
+                style={{
+                  fill: isSelected ? accentHex : "var(--app-surface)",
+                  stroke: isSelected ? accentHex : "var(--app-chart-line)",
+                }}
                 strokeWidth="2"
               />
             );
@@ -298,9 +303,10 @@ export function LoadRpeChart({
                 y={SVG_HEIGHT - 8}
                 textAnchor="middle"
                 fontSize="11"
-                className={`font-mono tabular-nums ${
-                  isSelected ? "fill-vitta-ink font-medium" : "fill-vitta-ink/45"
-                }`}
+                style={{
+                  fill: isSelected ? "var(--app-fg)" : "var(--app-fg-muted)",
+                }}
+                className={`font-mono tabular-nums ${isSelected ? "font-medium" : ""}`}
               >
                 {points[index].label}
               </text>
@@ -340,13 +346,13 @@ export function LoadRpeChart({
         </svg>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-vitta-ink/10 pt-3 font-mono text-xs tabular-nums">
-        <p className="text-vitta-ink/80">
-          <span className="font-medium text-vitta-ink">{activePoint.label}</span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-border)] pt-3 font-mono text-xs tabular-nums">
+        <p className="text-[var(--app-fg)]">
+          <span className="font-medium">{activePoint.label}</span>
           {" · "}
           <span>{formatWeight(toUnit(activePoint.loadKg, unit), unit)}</span>
           {formattedDelta ? (
-            <span className="text-vitta-ink/50"> ({formattedDelta})</span>
+            <span className="text-[var(--app-fg-muted)]"> ({formattedDelta})</span>
           ) : null}
           {showRpe ? (
             <span style={{ color: accentHex }}>
@@ -356,7 +362,7 @@ export function LoadRpeChart({
         </p>
 
         {footerNote ? (
-          <p className="text-vitta-ink/55">{footerNote}</p>
+          <p className="text-[var(--app-fg-muted)]">{footerNote}</p>
         ) : null}
       </div>
     </div>

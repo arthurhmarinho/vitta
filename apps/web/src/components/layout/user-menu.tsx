@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -23,16 +24,9 @@ export type UserProfileData = {
   role: UserRole;
 };
 
-export type UserPreferences = {
-  unit: "kg" | "lb";
-  weeklyGoal: number;
-};
-
 type UserMenuProps = {
   user: UserProfileData;
   mode: "app" | "preview";
-  preferences?: UserPreferences;
-  onPreferencesChange?: (prefs: UserPreferences) => void;
 };
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -56,12 +50,7 @@ function fileExtension(mime: string): string {
   return "jpg";
 }
 
-export function UserMenu({
-  user,
-  mode,
-  preferences,
-  onPreferencesChange,
-}: UserMenuProps) {
+export function UserMenu({ user, mode }: UserMenuProps) {
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +58,7 @@ export function UserMenu({
   const draftBlobUrlRef = useRef<string | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<"profile" | "settings" | null>(null);
+  const [activeModal, setActiveModal] = useState<"profile" | null>(null);
 
   const [profile, setProfile] = useState<UserProfileData>(user);
   const [draftName, setDraftName] = useState(user.fullName);
@@ -79,9 +68,6 @@ export function UserMenu({
   );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [avatarRemoved, setAvatarRemoved] = useState(false);
-
-  const [unit, setUnit] = useState<"kg" | "lb">(preferences?.unit ?? "kg");
-  const [weeklyGoal, setWeeklyGoal] = useState<number>(preferences?.weeklyGoal ?? 4);
 
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -150,14 +136,6 @@ export function UserMenu({
     setFeedback(null);
     setMenuOpen(false);
     setActiveModal("profile");
-  }
-
-  function openSettingsModal() {
-    setUnit(preferences?.unit ?? "kg");
-    setWeeklyGoal(preferences?.weeklyGoal ?? 4);
-    setFeedback(null);
-    setMenuOpen(false);
-    setActiveModal("settings");
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -332,12 +310,6 @@ export function UserMenu({
     }
   }
 
-  function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    onPreferencesChange?.({ unit, weeklyGoal });
-    setActiveModal(null);
-  }
-
   async function handleSignOut() {
     setMenuOpen(false);
     if (mode === "preview") {
@@ -356,7 +328,11 @@ export function UserMenu({
     }
   }
 
-  const avatarBorderClass = "border-vitta-ink/10";
+  const avatarBorderClass = "border-[var(--app-border)]";
+  const settingsHref =
+    mode === "preview"
+      ? `/configuracoes?from=${profile.role === "coach" ? "coach" : "aluno"}`
+      : "/configuracoes";
 
   return (
     <div ref={menuRef} className="relative">
@@ -365,10 +341,10 @@ export function UserMenu({
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
-        className="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-xs font-medium text-vitta-ink transition-colors hover:bg-vitta-ink/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/20"
+        className="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-xs font-medium text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border)]"
       >
         <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[#F7F5F0] font-mono text-[11px] font-medium text-vitta-ink ${avatarBorderClass}`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[var(--app-surface-muted)] font-mono text-[11px] font-medium text-[var(--app-fg)] ${avatarBorderClass}`}
         >
           {profile.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -387,7 +363,7 @@ export function UserMenu({
         <ChevronDown
           size={14}
           strokeWidth={1.5}
-          className={`text-vitta-ink/50 transition-[transform] duration-150 ${
+          className={`text-[var(--app-fg-muted)] transition-[transform] duration-150 ${
             menuOpen ? "rotate-180" : ""
           }`}
         />
@@ -396,11 +372,11 @@ export function UserMenu({
       {menuOpen ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-vitta-mono bg-white p-2 shadow-sm"
+          className="absolute right-0 z-40 mt-2 w-64 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-2 shadow-sm"
         >
-          <div className="flex items-center gap-3 border-b border-vitta-mono/60 px-3 py-3">
+          <div className="flex items-center gap-3 border-b border-[var(--app-border)] px-3 py-3">
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-vitta-paper font-mono text-xs font-semibold text-vitta-ink ${avatarBorderClass}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[var(--app-surface-muted)] font-mono text-xs font-semibold text-[var(--app-fg)] ${avatarBorderClass}`}
             >
               {profile.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -414,10 +390,10 @@ export function UserMenu({
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-vitta-ink">
+              <p className="truncate text-sm font-semibold text-[var(--app-fg)]">
                 {profile.fullName}
               </p>
-              <p className="truncate font-mono text-xs text-vitta-ink/60">
+              <p className="truncate font-mono text-xs text-[var(--app-fg-muted)]">
                 {profile.handle ? `@${profile.handle}` : profile.email ?? "Sem handle"}
               </p>
             </div>
@@ -428,30 +404,30 @@ export function UserMenu({
               type="button"
               role="menuitem"
               onClick={openProfileModal}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-vitta-ink transition-colors hover:bg-vitta-paper"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
             >
-              <UserRound size={16} strokeWidth={1.5} className="text-vitta-ink/65" />
+              <UserRound size={16} strokeWidth={1.5} className="text-[var(--app-fg-muted)]" />
               Editar perfil e foto
             </button>
 
-            <button
-              type="button"
+            <Link
+              href={settingsHref}
               role="menuitem"
-              onClick={openSettingsModal}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-vitta-ink transition-colors hover:bg-vitta-paper"
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
             >
-              <Settings size={16} strokeWidth={1.5} className="text-vitta-ink/65" />
+              <Settings size={16} strokeWidth={1.5} className="text-[var(--app-fg-muted)]" />
               Configurações
-            </button>
+            </Link>
           </div>
 
-          <div className="mt-1 border-t border-vitta-mono/60 pt-1">
+          <div className="mt-1 border-t border-[var(--app-border)] pt-1">
             <button
               type="button"
               role="menuitem"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-vitta-ink transition-colors hover:bg-vitta-orange/10 disabled:opacity-60"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[var(--app-fg)] transition-colors hover:bg-vitta-orange/10 disabled:opacity-60"
             >
               <LogOut size={16} strokeWidth={1.5} className="text-vitta-orange" />
               {signingOut ? "Saindo…" : mode === "preview" ? "Voltar ao início" : "Sair"}
@@ -594,101 +570,6 @@ export function UserMenu({
                   className="rounded-xl bg-vitta-ink px-4 py-2 text-sm font-medium text-vitta-paper transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   {saving ? "Salvando…" : "Salvar alterações"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
-
-      {activeModal === "settings" ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-vitta-ink/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="settings-modal-title"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-vitta-mono bg-white p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <h2
-                id="settings-modal-title"
-                className="text-lg font-semibold leading-[1.25] tracking-[-0.01em] text-vitta-ink"
-              >
-                Configurações
-              </h2>
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                aria-label="Fechar modal"
-                className="rounded-lg p-1.5 text-vitta-ink/60 transition-colors hover:bg-vitta-paper hover:text-vitta-ink"
-              >
-                <X size={16} strokeWidth={1.5} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSettings} className="mt-5 space-y-5">
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-vitta-ink">
-                  Unidade de carga
-                </legend>
-                <div className="inline-flex rounded-xl border border-vitta-mono bg-vitta-paper p-1">
-                  {(["kg", "lb"] as const).map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setUnit(option)}
-                      aria-pressed={unit === option}
-                      className={`rounded-lg px-4 py-1.5 font-mono text-sm font-medium transition-colors ${
-                        unit === option
-                          ? "bg-vitta-ink text-vitta-paper"
-                          : "text-vitta-ink/70 hover:text-vitta-ink"
-                      }`}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="weekly-goal"
-                  className="flex items-center justify-between text-sm font-medium text-vitta-ink"
-                >
-                  <span>Meta semanal de treinos</span>
-                  <span className="font-mono text-vitta-ink tabular-nums">
-                    {weeklyGoal}× / semana
-                  </span>
-                </label>
-                <input
-                  id="weekly-goal"
-                  type="range"
-                  min={1}
-                  max={7}
-                  step={1}
-                  value={weeklyGoal}
-                  onChange={(event) => setWeeklyGoal(Number(event.target.value))}
-                  className="w-full accent-vitta-ink"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={closeProfileModal}
-                  className="rounded-xl px-4 py-2 text-sm font-medium text-vitta-ink/70 transition-colors hover:bg-vitta-paper hover:text-vitta-ink"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-vitta-ink px-4 py-2 text-sm font-medium text-vitta-paper transition-opacity hover:opacity-90"
-                >
-                  Aplicar
                 </button>
               </div>
             </form>
