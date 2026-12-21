@@ -1,4 +1,6 @@
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import type { NextResponse } from "next/server";
+import { apiError, type ApiFailure } from "@/lib/api/response";
 import { getSupabaseEnv } from "@/lib/env";
 import { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
@@ -61,4 +63,24 @@ export async function getAuthenticatedClient(
   }
 
   return { supabase, user };
+}
+
+export async function requireCoach(
+  ctx: AuthenticatedContext
+): Promise<NextResponse<ApiFailure> | null> {
+  const { data: profile, error } = await ctx.supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", ctx.user.id)
+    .maybeSingle();
+
+  if (error) {
+    return apiError(500, "PROFILE_FETCH_FAILED", "Não foi possível verificar permissões.");
+  }
+
+  if (!profile || profile.role !== "coach") {
+    return apiError(403, "FORBIDDEN", "Ação permitida apenas para coaches.");
+  }
+
+  return null;
 }
