@@ -240,15 +240,25 @@ export function CoachPreviewClient() {
 
         <section
           id="coach-treinos"
-          className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]"
+          className="space-y-6"
         >
+          <LoadRpeChart
+            title={`${selected.exercise} — ${selected.name}`}
+            subtitle={selected.alert}
+            points={selected.series}
+            unit={preferences.unit}
+            summaryDelta={selected.summaryDelta}
+            footerLabel="Sugestão para próxima sessão"
+            footerValue={`${formatSuggestion(selected.suggestionKg, preferences.unit)} · ${selected.suggestionRpe}`}
+          />
+
           <div className="overflow-hidden rounded-2xl border border-vitta-mono bg-white">
             <div className="flex items-center justify-between border-b border-vitta-mono px-6 py-4">
               <h2 className="text-lg font-semibold leading-[1.25] tracking-[-0.01em]">
                 Acompanhamento recente
               </h2>
               <span className="font-mono text-xs text-vitta-ink/55 tabular-nums">
-                Clique para ver o gráfico
+                Selecione um aluno para atualizar o gráfico
               </span>
             </div>
 
@@ -339,16 +349,6 @@ export function CoachPreviewClient() {
               </table>
             </div>
           </div>
-
-          <LoadRpeChart
-            title={`${selected.exercise} — ${selected.name.split(" ")[0]}`}
-            subtitle={selected.alert}
-            points={selected.series}
-            unit={preferences.unit}
-            summaryDelta={selected.summaryDelta}
-            footerLabel="Sugestão para próxima sessão"
-            footerValue={`${formatSuggestion(selected.suggestionKg, preferences.unit)} · ${selected.suggestionRpe}`}
-          />
         </section>
 
         <section

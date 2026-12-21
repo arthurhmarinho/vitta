@@ -212,9 +212,67 @@ export function StudentPreviewClient() {
           </div>
         </section>
 
+        {/* Seção Sua evolução em destaque com gráfico de linha e seletor em cards horizontais sem quebra */}
+        <section id="aluno-evolucao" className="space-y-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
+              Sua evolução
+            </h2>
+            <p className="text-sm text-vitta-ink/70">
+              Escolha um exercício para acompanhar carga e PSE médio nas últimas 6 semanas
+            </p>
+          </div>
+
+          <div
+            className="flex flex-nowrap gap-3 overflow-x-auto pb-1"
+            role="tablist"
+            aria-label="Selecionar exercício"
+          >
+            {EVOLUTIONS.map((item) => {
+              const active = item.id === evolution.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedExerciseId(item.id)}
+                  className={`flex min-h-[48px] shrink-0 flex-col items-start justify-center rounded-xl border px-4 py-2.5 text-left whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/30 ${
+                    active
+                      ? "border-vitta-ink bg-vitta-ink text-vitta-paper"
+                      : "border-vitta-mono bg-white text-vitta-ink hover:border-vitta-ink/40"
+                  }`}
+                >
+                  <span className="text-sm font-semibold leading-[1.25]">
+                    {item.name}
+                  </span>
+                  <span
+                    className={`mt-0.5 font-mono text-xs tabular-nums ${
+                      active ? "text-vitta-volt" : "text-vitta-ink/60"
+                    }`}
+                  >
+                    +{formatWeight(item.deltaKg, preferences.unit)} em 6 sem
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <LoadRpeChart
+            title={evolution.name}
+            eyebrow="Progressão · 6 semanas"
+            points={evolution.points}
+            unit={preferences.unit}
+            summaryDelta={`+${formatWeight(evolution.deltaKg, preferences.unit)} em 6 semanas`}
+            comparison={`${formatWeight(evolution.beforeKg, preferences.unit)} → ${formatWeight(evolution.nowKg, preferences.unit)}`}
+            footerLabel="PSE médio no período"
+            footerValue={`PSE ${evolution.avgRpe}`}
+          />
+        </section>
+
         <section
           id="aluno-caderno"
-          className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]"
+          className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]"
         >
           <div className="overflow-hidden rounded-2xl border border-vitta-mono bg-white">
             <div className="flex items-center justify-between border-b border-vitta-mono px-6 py-4">
@@ -230,7 +288,19 @@ export function StudentPreviewClient() {
               {TODAY_EXERCISES.map((exercise, index) => (
                 <li
                   key={exercise.id}
-                  className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
+                  tabIndex={0}
+                  onClick={() => setSelectedExerciseId(exercise.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedExerciseId(exercise.id);
+                    }
+                  }}
+                  className={`flex cursor-pointer flex-col gap-3 px-6 py-5 outline-none transition-colors focus-visible:bg-vitta-paper sm:flex-row sm:items-start sm:justify-between ${
+                    selectedExerciseId === exercise.id
+                      ? "bg-vitta-paper/75"
+                      : "hover:bg-vitta-paper/40"
+                  }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2.5">
@@ -310,56 +380,6 @@ export function StudentPreviewClient() {
               </p>
             </div>
           </div>
-        </section>
-
-        <section id="aluno-evolucao" className="space-y-4">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h2 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
-                Sua evolução
-              </h2>
-              <p className="mt-1 text-sm text-vitta-ink/70">
-                Selecione um exercício para comparar carga e PSE médio nas últimas 6 semanas
-              </p>
-            </div>
-
-            <div
-              className="flex flex-wrap gap-1.5 rounded-xl border border-vitta-mono bg-white p-1"
-              role="tablist"
-              aria-label="Selecionar exercício"
-            >
-              {EVOLUTIONS.map((item) => {
-                const active = item.id === evolution.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelectedExerciseId(item.id)}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-vitta-ink text-vitta-paper"
-                        : "text-vitta-ink/70 hover:text-vitta-ink"
-                    }`}
-                  >
-                    {item.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <LoadRpeChart
-            title={evolution.name}
-            eyebrow="Progressão · 6 semanas"
-            points={evolution.points}
-            unit={preferences.unit}
-            summaryDelta={`+${formatWeight(evolution.deltaKg, preferences.unit)} em 6 semanas`}
-            comparison={`${formatWeight(evolution.beforeKg, preferences.unit)} → ${formatWeight(evolution.nowKg, preferences.unit)}`}
-            footerLabel="PSE médio no período"
-            footerValue={`PSE ${evolution.avgRpe}`}
-          />
         </section>
       </main>
     </div>
