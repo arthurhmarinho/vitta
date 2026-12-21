@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import {
@@ -8,7 +8,11 @@ import {
   type LoadRpePoint,
 } from "@/components/charts/load-rpe-chart";
 import { AppTopbar, type TopbarNavItem } from "@/components/layout/app-topbar";
-import type { UserPreferences } from "@/components/layout/user-menu";
+
+type UserPreferences = {
+  unit: "kg" | "lb";
+  weeklyGoal: number;
+};
 
 type StudentItem = {
   id: string;
@@ -167,6 +171,25 @@ export function CoachPreviewClient() {
     weeklyGoal: 4,
   });
 
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("vitta-prefs");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+      setPreferences((prev) => ({
+        unit: parsed.unit === "kg" || parsed.unit === "lb" ? parsed.unit : prev.unit,
+        weeklyGoal:
+          typeof parsed.weeklyGoal === "number" &&
+          parsed.weeklyGoal >= 1 &&
+          parsed.weeklyGoal <= 7
+            ? parsed.weeklyGoal
+            : prev.weeklyGoal,
+      }));
+    } catch {
+      // Ignora preferência inválida salva localmente.
+    }
+  }, []);
+
   const selected =
     STUDENTS.find((student) => student.id === selectedId) ?? STUDENTS[0];
 
@@ -177,7 +200,7 @@ export function CoachPreviewClient() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
+    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-fg)]">
       <AppTopbar
         role="coach"
         mode="preview"
@@ -185,8 +208,6 @@ export function CoachPreviewClient() {
         activeNavId={activeNav}
         onSelectNav={handleSelectNav}
         user={COACH_USER}
-        preferences={preferences}
-        onPreferencesChange={setPreferences}
       />
 
       <main className="mx-auto max-w-5xl space-y-5 px-6 py-6">
@@ -198,35 +219,35 @@ export function CoachPreviewClient() {
             <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
               Sua turma
             </h1>
-            <p className="mt-0.5 text-xs text-vitta-ink/60 tabular-nums">
+            <p className="mt-0.5 text-xs text-[var(--app-fg-muted)] tabular-nums">
               12 alunos ativos · 2 alertas
             </p>
           </div>
 
           <Link
             href="/cadastro"
-            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-vitta-ink px-3 text-xs font-medium text-vitta-paper transition-opacity hover:opacity-90"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--app-fg)] px-3 text-xs font-medium text-[var(--app-bg)] transition-opacity hover:opacity-90"
           >
             <Plus size={14} strokeWidth={1.75} />
             Novo treino
           </Link>
         </section>
 
-        <section className="grid grid-cols-3 divide-x divide-vitta-ink/10 rounded-xl border border-vitta-ink/10 bg-white">
+        <section className="grid grid-cols-3 divide-x divide-[var(--app-border)] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
           <div className="px-5 py-3.5">
-            <p className="text-xs text-vitta-ink/55">Alunos ativos</p>
+            <p className="text-xs text-[var(--app-fg-muted)]">Alunos ativos</p>
             <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
               12
             </p>
           </div>
           <div className="px-5 py-3.5">
-            <p className="text-xs text-vitta-ink/55">Treinos hoje</p>
+            <p className="text-xs text-[var(--app-fg-muted)]">Treinos hoje</p>
             <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
               2 / 4
             </p>
           </div>
           <div className="px-5 py-3.5">
-            <p className="text-xs text-vitta-ink/55">Alertas abertos</p>
+            <p className="text-xs text-[var(--app-fg-muted)]">Alertas abertos</p>
             <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] text-vitta-orange tabular-nums">
               2
             </p>
@@ -237,12 +258,12 @@ export function CoachPreviewClient() {
           id="coach-treinos"
           className="grid grid-cols-1 gap-5 lg:grid-cols-12"
         >
-          <div className="overflow-hidden rounded-xl border border-vitta-ink/10 bg-white lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-vitta-ink/10 px-4 py-3">
-              <h2 className="text-sm font-semibold text-vitta-ink">
+          <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[var(--app-fg)]">
                 Acompanhamento recente
               </h2>
-              <span className="font-mono text-xs text-vitta-ink/50">
+              <span className="font-mono text-xs text-[var(--app-fg-muted)]">
                 4 em destaque
               </span>
             </div>
@@ -250,21 +271,21 @@ export function CoachPreviewClient() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[460px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-vitta-ink/10 text-xs text-vitta-ink/50">
+                  <tr className="border-b border-[var(--app-border)] text-xs text-[var(--app-fg-muted)]">
                     <th className="px-4 py-2.5 font-medium">Aluno</th>
                     <th className="px-3 py-2.5 font-medium">Treino</th>
                     <th className="px-3 py-2.5 text-right font-medium">Meta</th>
                     <th className="px-4 py-2.5 font-medium">Sinal</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-vitta-ink/[0.06]">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {STUDENTS.map((student) => {
                     const isSelected = student.id === selected.id;
                     const dotColor =
                       student.status === "pain"
                         ? "bg-vitta-orange"
                         : student.status === "idle"
-                          ? "bg-vitta-ink/30"
+                          ? "bg-[var(--app-fg-muted)]"
                           : "bg-emerald-600";
                     const statusLabel =
                       student.status === "pain"
@@ -285,29 +306,29 @@ export function CoachPreviewClient() {
                             setSelectedId(student.id);
                           }
                         }}
-                        className={`cursor-pointer outline-none transition-colors focus-visible:bg-[#F7F5F0] ${
-                          isSelected ? "bg-[#F7F5F0]/90" : "hover:bg-[#F7F5F0]/45"
+                        className={`cursor-pointer outline-none transition-colors focus-visible:bg-[var(--app-surface-muted)] ${
+                          isSelected ? "bg-[var(--app-surface-muted)]/90" : "hover:bg-[var(--app-surface-muted)]/45"
                         }`}
                       >
                         <td className="px-4 py-3">
-                          <p className="font-medium text-vitta-ink">{student.name}</p>
-                          <p className="font-mono text-xs text-vitta-ink/50">
+                          <p className="font-medium text-[var(--app-fg)]">{student.name}</p>
+                          <p className="font-mono text-xs text-[var(--app-fg-muted)]">
                             {student.handle}
                           </p>
                         </td>
                         <td className="px-3 py-3">
-                          <p className="text-xs font-medium text-vitta-ink">
+                          <p className="text-xs font-medium text-[var(--app-fg)]">
                             {student.lastWorkout}
                           </p>
-                          <p className="font-mono text-[11px] text-vitta-ink/50 tabular-nums">
+                          <p className="font-mono text-[11px] text-[var(--app-fg-muted)] tabular-nums">
                             {student.when}
                           </p>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono text-xs text-vitta-ink/80 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono text-xs text-[var(--app-fg)] tabular-nums">
                           {student.weeklyDone}/{student.weeklyGoal}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-vitta-ink/85">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--app-fg)]">
                             <span
                               className={`h-2 w-2 rounded-full ${dotColor}`}
                               aria-hidden="true"
@@ -338,15 +359,15 @@ export function CoachPreviewClient() {
 
         <section
           id="coach-biblioteca"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-vitta-ink/10 bg-white px-5 py-4"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-5 py-4"
         >
           <div>
-            <h2 className="text-sm font-semibold text-vitta-ink">Biblioteca base</h2>
-            <p className="mt-0.5 text-xs text-vitta-ink/55">
+            <h2 className="text-sm font-semibold text-[var(--app-fg)]">Biblioteca base</h2>
+            <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
               24 exercícios globais prontos para montar treinos na Fase 1
             </p>
           </div>
-          <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+          <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
             6 grupos musculares
           </span>
         </section>

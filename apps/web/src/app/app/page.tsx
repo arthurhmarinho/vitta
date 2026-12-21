@@ -42,7 +42,7 @@ export default async function AppHomePage() {
     : ["Treino de hoje", "Evolução", "Caderno"];
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
+    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-fg)]">
       <AppTopbar
         role={role}
         mode="app"
@@ -63,7 +63,7 @@ export default async function AppHomePage() {
           <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
             Olá, {displayName}
           </h1>
-          <p className="mt-0.5 text-xs text-vitta-ink/60">
+          <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
             {user.email}
             {profile?.handle ? ` · @${profile.handle}` : ""}
             {" · "}
@@ -75,10 +75,14 @@ export default async function AppHomePage() {
           {sections.map((item) => (
             <div
               key={item}
-              className="rounded-xl border border-vitta-ink/10 bg-white p-5"
+              className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
             >
-              <p className="font-mono text-xs text-vitta-ink/50">Em breve · Fase 1</p>
-              <h2 className="mt-1.5 text-sm font-semibold text-vitta-ink">{item}</h2>
+              <p className="font-mono text-xs text-[var(--app-fg-muted)]">
+                Em breve · Fase 1
+              </p>
+              <h2 className="mt-1.5 text-sm font-semibold text-[var(--app-fg)]">
+                {item}
+              </h2>
             </div>
           ))}
         </section>

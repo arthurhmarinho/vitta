@@ -12,10 +12,34 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --app-bg: #f7f5f0;
+  --app-surface: #ffffff;
+  --app-surface-muted: #f2efe9;
+  --app-border: rgba(20, 17, 15, 0.1);
+  --app-fg: #14110f;
+  --app-fg-muted: rgba(20, 17, 15, 0.58);
+  --app-chart-line: #14110f;
+  --app-chart-grid: rgba(20, 17, 15, 0.08);
+  --app-chart-area: rgba(20, 17, 15, 0.05);
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #11100f;
+  --app-surface: #1a1816;
+  --app-surface-muted: #24211e;
+  --app-border: rgba(244, 239, 230, 0.12);
+  --app-fg: #f4efe6;
+  --app-fg-muted: rgba(244, 239, 230, 0.62);
+  --app-chart-line: #f4efe6;
+  --app-chart-grid: rgba(244, 239, 230, 0.1);
+  --app-chart-area: rgba(244, 239, 230, 0.06);
+}
+
 html,
 body {
-  background-color: var(--color-vitta-paper);
-  color: var(--color-vitta-ink);
+  background-color: var(--app-bg);
+  color: var(--app-fg);
   font-family: var(--font-sans);
 }
 

@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LoadRpeChart,
   type LoadRpePoint,
 } from "@/components/charts/load-rpe-chart";
 import { AppTopbar, type TopbarNavItem } from "@/components/layout/app-topbar";
-import type { UserPreferences } from "@/components/layout/user-menu";
+
+type UserPreferences = {
+  unit: "kg" | "lb";
+  weeklyGoal: number;
+};
 
 type ExerciseEvolution = {
   id: string;
@@ -157,6 +161,25 @@ export function StudentPreviewClient() {
     weeklyGoal: 4,
   });
 
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("vitta-prefs");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+      setPreferences((prev) => ({
+        unit: parsed.unit === "kg" || parsed.unit === "lb" ? parsed.unit : prev.unit,
+        weeklyGoal:
+          typeof parsed.weeklyGoal === "number" &&
+          parsed.weeklyGoal >= 1 &&
+          parsed.weeklyGoal <= 7
+            ? parsed.weeklyGoal
+            : prev.weeklyGoal,
+      }));
+    } catch {
+      // Ignora preferência inválida salva localmente.
+    }
+  }, []);
+
   const evolution =
     EVOLUTIONS.find((item) => item.id === selectedExerciseId) ?? EVOLUTIONS[0];
 
@@ -170,7 +193,7 @@ export function StudentPreviewClient() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
+    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-fg)]">
       <AppTopbar
         role="student"
         mode="preview"
@@ -178,8 +201,6 @@ export function StudentPreviewClient() {
         activeNavId={activeNav}
         onSelectNav={handleSelectNav}
         user={STUDENT_USER}
-        preferences={preferences}
-        onPreferencesChange={setPreferences}
       />
 
       <main className="mx-auto max-w-5xl space-y-5 px-6 py-6">
@@ -191,16 +212,16 @@ export function StudentPreviewClient() {
             <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
               Inferiores A · Marina
             </h1>
-            <p className="mt-0.5 text-xs text-vitta-ink/60">
+            <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
               Segunda-feira · 4 exercícios · ~55 min
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-vitta-ink/65 tabular-nums">
+            <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
               4/{preferences.weeklyGoal} na semana
             </span>
-            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-vitta-ink/10">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
               <div
                 className="h-full rounded-full bg-vitta-orange"
                 style={{ width: `${weekProgressPct}%` }}
@@ -230,8 +251,8 @@ export function StudentPreviewClient() {
                       aria-pressed={active}
                       className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-vitta-ink/5 text-vitta-ink"
-                          : "text-vitta-ink/55 hover:text-vitta-ink"
+                          ? "bg-[var(--app-surface-muted)] text-[var(--app-fg)]"
+                          : "text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
                       }`}
                     >
                       {item.name}
@@ -243,11 +264,11 @@ export function StudentPreviewClient() {
 
             <section
               id="aluno-caderno"
-              className="overflow-hidden rounded-xl border border-vitta-ink/10 bg-white"
+              className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]"
             >
-              <div className="flex items-center justify-between border-b border-vitta-ink/10 px-4 py-3">
-                <h2 className="text-sm font-semibold text-vitta-ink">Plano do treino</h2>
-                <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+              <div className="flex items-center justify-between border-b border-[var(--app-border)] px-4 py-3">
+                <h2 className="text-sm font-semibold text-[var(--app-fg)]">Plano do treino</h2>
+                <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
                   13 séries
                 </span>
               </div>
@@ -255,14 +276,14 @@ export function StudentPreviewClient() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[460px] text-left text-sm">
                   <thead>
-                    <tr className="border-b border-vitta-ink/10 text-xs text-vitta-ink/50">
+                    <tr className="border-b border-[var(--app-border)] text-xs text-[var(--app-fg-muted)]">
                       <th className="px-4 py-2.5 font-medium">Exercício</th>
                       <th className="px-3 py-2.5 text-right font-medium">Séries</th>
                       <th className="px-3 py-2.5 text-right font-medium">Carga</th>
                       <th className="px-4 py-2.5 text-right font-medium">PSE</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-vitta-ink/[0.06]">
+                  <tbody className="divide-y divide-[var(--app-border)]">
                     {TODAY_EXERCISES.map((exercise) => {
                       const isSelected = selectedExerciseId === exercise.id;
                       return (
@@ -276,23 +297,23 @@ export function StudentPreviewClient() {
                               setSelectedExerciseId(exercise.id);
                             }
                           }}
-                          className={`cursor-pointer outline-none transition-colors focus-visible:bg-[#F7F5F0] ${
-                            isSelected ? "bg-[#F7F5F0]/80" : "hover:bg-[#F7F5F0]/45"
+                          className={`cursor-pointer outline-none transition-colors focus-visible:bg-[var(--app-surface-muted)] ${
+                            isSelected ? "bg-[var(--app-surface-muted)]/80" : "hover:bg-[var(--app-surface-muted)]/45"
                           }`}
                         >
                           <td className="px-4 py-3">
-                            <p className="font-medium text-vitta-ink">{exercise.name}</p>
-                            <p className="mt-0.5 text-xs text-vitta-ink/55">
+                            <p className="font-medium text-[var(--app-fg)]">{exercise.name}</p>
+                            <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
                               {exercise.lastNote}
                             </p>
                           </td>
-                          <td className="px-3 py-3 text-right font-mono text-xs text-vitta-ink/80 tabular-nums">
+                          <td className="px-3 py-3 text-right font-mono text-xs text-[var(--app-fg)] tabular-nums">
                             {exercise.target}
                           </td>
-                          <td className="px-3 py-3 text-right font-mono text-xs font-medium text-vitta-ink tabular-nums">
+                          <td className="px-3 py-3 text-right font-mono text-xs font-medium text-[var(--app-fg)] tabular-nums">
                             {formatWeight(exercise.loadKg, preferences.unit)}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-xs text-vitta-ink/70 tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
                             {exercise.rpe}
                           </td>
                         </tr>
@@ -305,24 +326,24 @@ export function StudentPreviewClient() {
           </div>
 
           <aside className="space-y-5 lg:col-span-4">
-            <div className="rounded-xl border border-vitta-ink/10 border-l-2 border-l-vitta-blue bg-white p-4">
-              <p className="text-xs font-medium text-vitta-ink/60">Recado do coach</p>
-              <p className="mt-2 text-pretty text-sm leading-[1.5] text-vitta-ink/85">
+            <div className="rounded-xl border border-[var(--app-border)] border-l-2 border-l-vitta-blue bg-[var(--app-surface)] p-4">
+              <p className="text-xs font-medium text-[var(--app-fg-muted)]">Recado do coach</p>
+              <p className="mt-2 text-pretty text-sm leading-[1.5] text-[var(--app-fg)]">
                 “Se as duas primeiras séries do Agachamento saírem com folga, pode subir para{" "}
                 {formatWeight(87.5, preferences.unit)} na terceira. Anota qualquer incômodo no
                 joelho.”
               </p>
-              <p className="mt-2.5 text-xs text-vitta-ink/50">Coach Arthur · hoje</p>
+              <p className="mt-2.5 text-xs text-[var(--app-fg-muted)]">Coach Arthur · hoje</p>
             </div>
 
-            <div className="rounded-xl border border-vitta-ink/10 bg-white p-4">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-vitta-ink/60">Consistência</p>
-                <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+                <p className="text-xs font-medium text-[var(--app-fg-muted)]">Consistência</p>
+                <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
                   4 semanas
                 </span>
               </div>
-              <p className="mt-1 text-sm font-semibold text-vitta-ink tabular-nums">
+              <p className="mt-1 text-sm font-semibold text-[var(--app-fg)] tabular-nums">
                 {completedInFourWeeks} de {preferences.weeklyGoal * 4} treinos
               </p>
 
@@ -334,7 +355,7 @@ export function StudentPreviewClient() {
                   <div
                     key={i}
                     className={`h-5 w-full rounded-[4px] ${
-                      done ? "bg-vitta-orange" : "bg-vitta-ink/[0.08]"
+                      done ? "bg-vitta-orange" : "bg-[var(--app-surface-muted)]"
                     }`}
                   />
                 ))}
