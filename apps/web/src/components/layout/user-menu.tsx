@@ -356,8 +356,7 @@ export function UserMenu({
     }
   }
 
-  const avatarBorderClass =
-    profile.role === "coach" ? "border-vitta-blue/40" : "border-vitta-orange/50";
+  const avatarBorderClass = "border-vitta-ink/10";
 
   return (
     <div ref={menuRef} className="relative">
@@ -366,10 +365,10 @@ export function UserMenu({
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
-        className="inline-flex items-center gap-2 rounded-full border border-vitta-mono bg-white py-1 pl-1 pr-3 text-sm font-medium text-vitta-ink transition-colors hover:border-vitta-ink/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/20"
+        className="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-xs font-medium text-vitta-ink transition-colors hover:bg-vitta-ink/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-vitta-ink/20"
       >
         <span
-          className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-vitta-paper font-mono text-xs font-semibold text-vitta-ink ${avatarBorderClass}`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[#F7F5F0] font-mono text-[11px] font-medium text-vitta-ink ${avatarBorderClass}`}
         >
           {profile.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -382,13 +381,13 @@ export function UserMenu({
             getInitials(profile.fullName)
           )}
         </span>
-        <span className="hidden whitespace-nowrap sm:inline">
+        <span className="hidden whitespace-nowrap text-xs font-medium sm:inline">
           {getShortName(profile.fullName)}
         </span>
         <ChevronDown
-          size={16}
+          size={14}
           strokeWidth={1.5}
-          className={`text-vitta-ink/60 transition-[transform] duration-150 ${
+          className={`text-vitta-ink/50 transition-[transform] duration-150 ${
             menuOpen ? "rotate-180" : ""
           }`}
         />

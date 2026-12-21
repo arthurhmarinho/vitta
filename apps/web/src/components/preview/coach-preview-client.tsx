@@ -22,6 +22,8 @@ type StudentItem = {
   status: "ok" | "pain" | "idle";
   alert: string;
   exercise: string;
+  beforeKg: number;
+  nowKg: number;
   suggestionKg: number;
   suggestionRpe: string;
   summaryDelta: string;
@@ -39,11 +41,13 @@ const STUDENTS: StudentItem[] = [
     weeklyGoal: 4,
     avgRpe: "8,2",
     status: "ok",
-    alert: "Pronta para subir +2,5 kg no Agachamento",
+    alert: "Pronta para subir +2,5 kg",
     exercise: "Agachamento livre",
+    beforeKg: 72.5,
+    nowKg: 85.0,
     suggestionKg: 87.5,
     suggestionRpe: "PSE 8–9",
-    summaryDelta: "+12,5 kg em 6 sem",
+    summaryDelta: "+12,5 kg",
     series: [
       { label: "S1", loadKg: 72.5, rpe: 7.5 },
       { label: "S2", loadKg: 75.0, rpe: 7.8 },
@@ -63,11 +67,13 @@ const STUDENTS: StudentItem[] = [
     weeklyGoal: 4,
     avgRpe: "8,9",
     status: "pain",
-    alert: "Dor leve no ombro direito no Supino reto",
+    alert: "Dor leve no ombro direito",
     exercise: "Supino reto",
+    beforeKg: 70.0,
+    nowKg: 70.0,
     suggestionKg: 70.0,
     suggestionRpe: "PSE 7–8",
-    summaryDelta: "Manter carga",
+    summaryDelta: "0,0 kg",
     series: [
       { label: "S1", loadKg: 70.0, rpe: 7.6 },
       { label: "S2", loadKg: 72.5, rpe: 8.1 },
@@ -87,11 +93,13 @@ const STUDENTS: StudentItem[] = [
     weeklyGoal: 4,
     avgRpe: "7,4",
     status: "idle",
-    alert: "Sem treino registrado nos últimos 3 dias",
+    alert: "Sem registro há 3 dias",
     exercise: "Puxada frente",
+    beforeKg: 40.0,
+    nowKg: 45.0,
     suggestionKg: 47.5,
     suggestionRpe: "PSE 8",
-    summaryDelta: "+5,0 kg em 6 sem",
+    summaryDelta: "+5,0 kg",
     series: [
       { label: "S1", loadKg: 40.0, rpe: 7.2 },
       { label: "S2", loadKg: 42.5, rpe: 7.4 },
@@ -111,11 +119,13 @@ const STUDENTS: StudentItem[] = [
     weeklyGoal: 5,
     avgRpe: "8,0",
     status: "ok",
-    alert: "Constância de 4 semanas seguidas",
+    alert: "4 semanas consistentes",
     exercise: "Levantamento terra",
+    beforeKg: 115.0,
+    nowKg: 130.0,
     suggestionKg: 135.0,
     suggestionRpe: "PSE 8",
-    summaryDelta: "+15,0 kg em 6 sem",
+    summaryDelta: "+15,0 kg",
     series: [
       { label: "S1", loadKg: 115.0, rpe: 7.5 },
       { label: "S2", loadKg: 120.0, rpe: 7.8 },
@@ -128,9 +138,9 @@ const STUDENTS: StudentItem[] = [
 ];
 
 const NAV_ITEMS: TopbarNavItem[] = [
-  { id: "turma", label: "Turma", icon: "users" },
-  { id: "treinos", label: "Treinos", icon: "dumbbell" },
-  { id: "biblioteca", label: "Biblioteca", icon: "library" },
+  { id: "turma", label: "Turma" },
+  { id: "treinos", label: "Treinos" },
+  { id: "biblioteca", label: "Biblioteca" },
 ];
 
 const COACH_USER = {
@@ -142,7 +152,7 @@ const COACH_USER = {
   role: "coach" as const,
 };
 
-function formatSuggestion(kg: number, unit: "kg" | "lb"): string {
+function formatWeight(kg: number, unit: "kg" | "lb"): string {
   if (unit === "lb") {
     return `${Math.round(kg * 2.20462)} lb`;
   }
@@ -167,7 +177,7 @@ export function CoachPreviewClient() {
   }
 
   return (
-    <div className="min-h-screen bg-vitta-paper text-vitta-ink">
+    <div className="min-h-screen bg-[#F7F5F0] text-vitta-ink">
       <AppTopbar
         role="coach"
         mode="preview"
@@ -179,103 +189,90 @@ export function CoachPreviewClient() {
         onPreferencesChange={setPreferences}
       />
 
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 md:py-12">
+      <main className="mx-auto max-w-5xl space-y-5 px-6 py-6">
         <section
           id="coach-turma"
-          className="flex flex-col justify-between gap-6 md:flex-row md:items-end"
+          className="flex flex-wrap items-center justify-between gap-4"
         >
-          <div className="space-y-2">
-            <p className="font-mono text-xs font-medium text-vitta-ink/60">
-              Painel do coach
-            </p>
-            <h1 className="text-balance text-3xl font-bold leading-[1.16] tracking-[-0.02em] sm:text-4xl">
-              Sua turma hoje
+          <div>
+            <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
+              Sua turma
             </h1>
-            <p className="max-w-[62ch] text-pretty text-base leading-[1.55] text-vitta-ink/75">
-              Visão rápida de quem treinou, alertas de dor e oportunidades de progressão com base
-              nas últimas sessões registradas.
+            <p className="mt-0.5 text-xs text-vitta-ink/60 tabular-nums">
+              12 alunos ativos · 2 alertas
             </p>
           </div>
 
           <Link
             href="/cadastro"
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-vitta-blue px-4 py-2.5 text-sm font-medium text-vitta-paper transition-opacity hover:opacity-90"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-vitta-ink px-3 text-xs font-medium text-vitta-paper transition-opacity hover:opacity-90"
           >
-            <Plus size={16} strokeWidth={1.5} />
+            <Plus size={14} strokeWidth={1.75} />
             Novo treino
           </Link>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-vitta-mono bg-white p-6">
-            <p className="text-xs font-medium text-vitta-ink/60">Alunos ativos</p>
-            <p className="mt-2 text-3xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
+        <section className="grid grid-cols-3 divide-x divide-vitta-ink/10 rounded-xl border border-vitta-ink/10 bg-white">
+          <div className="px-5 py-3.5">
+            <p className="text-xs text-vitta-ink/55">Alunos ativos</p>
+            <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
               12
             </p>
-            <p className="mt-1.5 text-sm leading-[1.5] text-vitta-ink/70">
-              10 bateram a meta da semana passada
-            </p>
           </div>
-
-          <div className="rounded-2xl border border-vitta-mono bg-white p-6">
-            <p className="text-xs font-medium text-vitta-ink/60">Treinos hoje</p>
-            <p className="mt-2 text-3xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
+          <div className="px-5 py-3.5">
+            <p className="text-xs text-vitta-ink/55">Treinos hoje</p>
+            <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
               2 / 4
             </p>
-            <p className="mt-1.5 text-sm leading-[1.5] text-vitta-ink/70">
-              Última sessão enviada às <span className="font-mono tabular-nums">12:10</span>
-            </p>
           </div>
-
-          <div className="rounded-2xl bg-vitta-volt p-6 text-vitta-ink">
-            <p className="text-xs font-medium text-vitta-ink/75">Alertas abertos</p>
-            <p className="mt-2 text-3xl font-semibold leading-[1.1] tracking-[-0.02em] tabular-nums">
+          <div className="px-5 py-3.5">
+            <p className="text-xs text-vitta-ink/55">Alertas abertos</p>
+            <p className="mt-1 text-xl font-semibold leading-[1.1] tracking-[-0.02em] text-vitta-orange tabular-nums">
               2
-            </p>
-            <p className="mt-1.5 text-sm leading-[1.5] text-vitta-ink/80">
-              1 alerta de dor · 1 sugestão de carga
             </p>
           </div>
         </section>
 
         <section
           id="coach-treinos"
-          className="space-y-6"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-12"
         >
-          <LoadRpeChart
-            title={`${selected.exercise} — ${selected.name}`}
-            subtitle={selected.alert}
-            points={selected.series}
-            unit={preferences.unit}
-            summaryDelta={selected.summaryDelta}
-            footerLabel="Sugestão para próxima sessão"
-            footerValue={`${formatSuggestion(selected.suggestionKg, preferences.unit)} · ${selected.suggestionRpe}`}
-          />
-
-          <div className="overflow-hidden rounded-2xl border border-vitta-mono bg-white">
-            <div className="flex items-center justify-between border-b border-vitta-mono px-6 py-4">
-              <h2 className="text-lg font-semibold leading-[1.25] tracking-[-0.01em]">
+          <div className="overflow-hidden rounded-xl border border-vitta-ink/10 bg-white lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-vitta-ink/10 px-4 py-3">
+              <h2 className="text-sm font-semibold text-vitta-ink">
                 Acompanhamento recente
               </h2>
-              <span className="font-mono text-xs text-vitta-ink/55 tabular-nums">
-                Selecione um aluno para atualizar o gráfico
+              <span className="font-mono text-xs text-vitta-ink/50">
+                4 em destaque
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[460px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-vitta-mono/70 text-xs font-medium text-vitta-ink/60">
-                    <th className="px-6 py-3 font-medium">Aluno</th>
-                    <th className="px-4 py-3 font-medium">Último treino</th>
-                    <th className="px-4 py-3 text-right font-medium">Meta</th>
-                    <th className="px-4 py-3 text-right font-medium">PSE médio</th>
-                    <th className="px-6 py-3 font-medium">Sinal</th>
+                  <tr className="border-b border-vitta-ink/10 text-xs text-vitta-ink/50">
+                    <th className="px-4 py-2.5 font-medium">Aluno</th>
+                    <th className="px-3 py-2.5 font-medium">Treino</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Meta</th>
+                    <th className="px-4 py-2.5 font-medium">Sinal</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-vitta-mono/50">
+                <tbody className="divide-y divide-vitta-ink/[0.06]">
                   {STUDENTS.map((student) => {
                     const isSelected = student.id === selected.id;
+                    const dotColor =
+                      student.status === "pain"
+                        ? "bg-vitta-orange"
+                        : student.status === "idle"
+                          ? "bg-vitta-ink/30"
+                          : "bg-emerald-600";
+                    const statusLabel =
+                      student.status === "pain"
+                        ? "Dor"
+                        : student.status === "idle"
+                          ? "Parado"
+                          : "Em dia";
+
                     return (
                       <tr
                         key={student.id}
@@ -288,59 +285,35 @@ export function CoachPreviewClient() {
                             setSelectedId(student.id);
                           }
                         }}
-                        className={`cursor-pointer align-top outline-none transition-colors focus-visible:bg-vitta-paper ${
-                          isSelected
-                            ? "bg-vitta-paper/90"
-                            : "hover:bg-vitta-paper/45"
+                        className={`cursor-pointer outline-none transition-colors focus-visible:bg-[#F7F5F0] ${
+                          isSelected ? "bg-[#F7F5F0]/90" : "hover:bg-[#F7F5F0]/45"
                         }`}
                       >
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`h-2 w-2 rounded-full ${
-                                isSelected ? "bg-vitta-blue" : "bg-transparent"
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <div>
-                              <p className="font-semibold text-vitta-ink">{student.name}</p>
-                              <p className="font-mono text-xs text-vitta-ink/55">
-                                {student.handle}
-                              </p>
-                            </div>
-                          </div>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-vitta-ink">{student.name}</p>
+                          <p className="font-mono text-xs text-vitta-ink/50">
+                            {student.handle}
+                          </p>
                         </td>
-                        <td className="px-4 py-4">
-                          <p className="font-medium text-vitta-ink">{student.lastWorkout}</p>
-                          <p className="font-mono text-xs text-vitta-ink/55 tabular-nums">
+                        <td className="px-3 py-3">
+                          <p className="text-xs font-medium text-vitta-ink">
+                            {student.lastWorkout}
+                          </p>
+                          <p className="font-mono text-[11px] text-vitta-ink/50 tabular-nums">
                             {student.when}
                           </p>
                         </td>
-                        <td className="px-4 py-4 text-right font-mono font-medium tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono text-xs text-vitta-ink/80 tabular-nums">
                           {student.weeklyDone}/{student.weeklyGoal}
                         </td>
-                        <td className="px-4 py-4 text-right font-mono font-medium tabular-nums">
-                          {student.avgRpe}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-block whitespace-nowrap rounded-lg px-2 py-0.5 font-mono text-xs font-medium ${
-                              student.status === "pain"
-                                ? "bg-vitta-orange/15 text-vitta-ink"
-                                : student.status === "idle"
-                                  ? "bg-vitta-mono/40 text-vitta-ink/80"
-                                  : "bg-vitta-volt/70 text-vitta-ink"
-                            }`}
-                          >
-                            {student.status === "pain"
-                              ? "Dor"
-                              : student.status === "idle"
-                                ? "Parado"
-                                : "Em dia"}
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-vitta-ink/85">
+                            <span
+                              className={`h-2 w-2 rounded-full ${dotColor}`}
+                              aria-hidden="true"
+                            />
+                            {statusLabel}
                           </span>
-                          <p className="mt-1.5 max-w-[26ch] text-pretty text-xs leading-[1.45] text-vitta-ink/70">
-                            {student.alert}
-                          </p>
                         </td>
                       </tr>
                     );
@@ -349,25 +322,33 @@ export function CoachPreviewClient() {
               </table>
             </div>
           </div>
+
+          <div className="lg:col-span-5">
+            <LoadRpeChart
+              title={`${selected.exercise} · ${selected.name.split(" ")[0]}`}
+              points={selected.series}
+              unit={preferences.unit}
+              accent="blue"
+              comparison={`${formatWeight(selected.beforeKg, preferences.unit)} → ${formatWeight(selected.nowKg, preferences.unit)}`}
+              summaryDelta={selected.summaryDelta}
+              footerNote={`Sugestão: ${formatWeight(selected.suggestionKg, preferences.unit)} · ${selected.suggestionRpe}`}
+            />
+          </div>
         </section>
 
         <section
           id="coach-biblioteca"
-          className="rounded-2xl border border-vitta-mono bg-white p-6"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-vitta-ink/10 bg-white px-5 py-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold leading-[1.25] tracking-[-0.01em]">
-                Biblioteca base
-              </h2>
-              <p className="mt-1 text-sm text-vitta-ink/70">
-                24 exercícios globais prontos para montar treinos na Fase 1
-              </p>
-            </div>
-            <span className="font-mono text-xs text-vitta-ink/55 tabular-nums">
-              6 grupos musculares
-            </span>
+          <div>
+            <h2 className="text-sm font-semibold text-vitta-ink">Biblioteca base</h2>
+            <p className="mt-0.5 text-xs text-vitta-ink/55">
+              24 exercícios globais prontos para montar treinos na Fase 1
+            </p>
           </div>
+          <span className="font-mono text-xs text-vitta-ink/50 tabular-nums">
+            6 grupos musculares
+          </span>
         </section>
       </main>
     </div>
