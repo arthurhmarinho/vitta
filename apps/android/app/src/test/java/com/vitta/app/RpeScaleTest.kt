@@ -1,0 +1,53 @@
+package com.vitta.app
+
+import com.vitta.app.util.RpeScale
+import com.vitta.app.util.VittaFormatters
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RpeScaleTest {
+    @Test
+    fun `labelFor returns description for all values 1 to 10`() {
+        for (rpe in 1..10) {
+            val label = RpeScale.labelFor(rpe)
+            assertTrue("Expected '$rpe · ' prefix in '$label'", label.startsWith("$rpe · "))
+            assertTrue(RpeScale.shortDescription(rpe).isNotBlank())
+        }
+    }
+
+    @Test
+    fun `labelFor returns fallback for null or out of range`() {
+        val expected = "Selecione o esforço percebido"
+        assertEquals(expected, RpeScale.labelFor(null))
+        assertEquals(expected, RpeScale.labelFor(0))
+        assertEquals(expected, RpeScale.labelFor(11))
+    }
+
+    @Test
+    fun `formatLoadKg handles integers and decimals in pt-BR`() {
+        assertEquals("40", VittaFormatters.formatLoadKg(40.0))
+        assertEquals("42,5", VittaFormatters.formatLoadKg(42.5))
+        assertEquals("0", VittaFormatters.formatLoadKg(0.0))
+        assertEquals("100 kg", VittaFormatters.formatLoadWithUnit(100.0))
+    }
+
+    @Test
+    fun `formatDurationMinutes computes elapsed minutes with minimum of 1`() {
+        assertEquals(
+            45,
+            VittaFormatters.formatDurationMinutes(
+                "2026-12-21T10:00:00Z",
+                "2026-12-21T10:45:00Z"
+            )
+        )
+        assertEquals(
+            1,
+            VittaFormatters.formatDurationMinutes(
+                "2026-12-21T10:00:00Z",
+                "2026-12-21T10:00:20Z"
+            )
+        )
+        assertEquals(0, VittaFormatters.formatDurationMinutes("2026-12-21T10:00:00Z", null))
+    }
+}
