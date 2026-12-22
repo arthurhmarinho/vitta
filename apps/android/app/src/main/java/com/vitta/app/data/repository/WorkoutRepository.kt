@@ -63,6 +63,15 @@ class WorkoutRepository(
     fun observeSetsForSession(sessionId: String): Flow<List<LocalSetEntity>> =
         sessionDao.observeSetsForSession(sessionId)
 
+    fun observeCompletedSessions(): Flow<List<LocalSessionEntity>> =
+        sessionDao.observeCompletedSessions()
+
+    fun observeCompletedSets(): Flow<List<LocalSetEntity>> =
+        sessionDao.observeCompletedSets()
+
+    fun observeAllCachedExercises(): Flow<List<CachedWorkoutExerciseEntity>> =
+        workoutDao.observeAllExercises()
+
     fun isLoggedIn(): Boolean = tokenStorage.hasSession()
 
     fun currentUserName(): String? = tokenStorage.getUserName()

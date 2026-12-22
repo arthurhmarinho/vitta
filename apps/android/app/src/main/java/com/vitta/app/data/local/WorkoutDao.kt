@@ -24,6 +24,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM cached_workout_exercises WHERE workoutId = :workoutId ORDER BY sortOrder ASC")
     suspend fun getExercisesForWorkout(workoutId: String): List<CachedWorkoutExerciseEntity>
 
+    @Query("SELECT * FROM cached_workout_exercises ORDER BY exerciseName ASC")
+    fun observeAllExercises(): Flow<List<CachedWorkoutExerciseEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkouts(workouts: List<CachedWorkoutEntity>)
 
