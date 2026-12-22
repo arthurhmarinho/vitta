@@ -442,14 +442,15 @@ class WorkoutRepository(
         fun mapWorkoutsToEntities(
             dtos: List<WorkoutDto>
         ): Pair<List<CachedWorkoutEntity>, List<CachedWorkoutExerciseEntity>> {
-            val workouts = dtos.map { dto ->
+            // A posição na resposta é a ordem do coach; o DAO desempataria por updatedAt.
+            val workouts = dtos.mapIndexed { index, dto ->
                 CachedWorkoutEntity(
                     id = dto.id,
                     title = dto.title,
                     coachName = dto.coach?.fullName?.takeIf { it.isNotBlank() } ?: "Coach",
                     coachNote = dto.coachNote,
                     estimatedMinutes = dto.estimatedMinutes,
-                    sortOrder = dto.sortOrder,
+                    sortOrder = index,
                     updatedAt = dto.updatedAt
                 )
             }

@@ -5,6 +5,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -78,14 +79,14 @@ object VittaFormatters {
     }
 
     fun formatDurationMinutes(startedAtIso: String, completedAtIso: String?): Int {
-        if (completedAtIso.isNullOrBlank()) return 0
-        return runCatching {
-            val start = Instant.parse(startedAtIso)
-            val end = Instant.parse(completedAtIso)
-            val minutes = Duration.between(start, end).toMinutes()
-            minutes.coerceAtLeast(1).toInt()
-        }.getOrDefault(0)
+        val start = parseInstant(startedAtIso) ?: return 0
+        val end = parseInstant(completedAtIso) ?: return 0
+        return Duration.between(start, end).toMinutes().coerceAtLeast(1).toInt()
     }
+
+    /** O app grava "Z" e o servidor "+00:00", que Instant.parse recusa em Androids antigos. */
+    fun parseInstant(iso: String?): Instant? =
+        iso?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
 
     fun startOfLast7DaysIso(now: Instant = Instant.now()): String {
         return now.minus(Duration.ofDays(7)).toString()

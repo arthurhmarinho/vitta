@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,10 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +56,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.R
 import com.vitta.app.data.local.CachedWorkoutEntity
+import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
 import com.vitta.app.ui.components.UserAvatar
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.VittaFormatters
+import com.vitta.app.util.WorkoutSchedule
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -78,10 +82,11 @@ fun TodayWorkoutScreen(
     val workouts by repository.observeWorkouts().collectAsState(initial = emptyList())
     val activeSession by repository.observeActiveSession().collectAsState(initial = null)
     val pendingCount by repository.observePendingCount().collectAsState(initial = 0)
+    val completedSessions by repository.observeCompletedSessions().collectAsState(initial = emptyList())
     val sinceIso = remember { VittaFormatters.startOfCurrentWeekIso() }
     val weeklyCompleted by repository.observeCompletedCountSince(sinceIso).collectAsState(initial = 0)
 
-    var selectedWorkoutIndex by remember { mutableIntStateOf(0) }
+    var selectedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isOffline by remember { mutableStateOf(false) }
     var syncNotice by remember { mutableStateOf<String?>(null) }
@@ -98,8 +103,14 @@ fun TodayWorkoutScreen(
         SessionSyncWorker.enqueue(context)
     }
 
-    val safeIndex = selectedWorkoutIndex.coerceIn(0, (workouts.size - 1).coerceAtLeast(0))
-    val selectedWorkout: CachedWorkoutEntity? = workouts.getOrNull(safeIndex)
+    val schedule = remember(workouts, completedSessions) {
+        WorkoutSchedule.build(workouts, completedSessions)
+    }
+    // Sessão em andamento > escolha manual > próximo sugerido.
+    val selectedWorkout: CachedWorkoutEntity? =
+        workouts.find { it.id == activeSession?.workoutId }
+            ?: workouts.find { it.id == selectedWorkoutId }
+            ?: workouts.find { it.id == schedule.nextId }
     val exercises by remember(selectedWorkout?.id) {
         if (selectedWorkout != null) repository.observeExercises(selectedWorkout.id)
         else flowOf(emptyList())
@@ -298,7 +309,11 @@ fun TodayWorkoutScreen(
             }
         } else {
             Text(
-                text = "Hoje é dia de\n${selectedWorkout.title}",
+                text = if (schedule.trainedToday && activeSession == null) {
+                    "Treino de hoje feito.\nPróximo: ${selectedWorkout.title}"
+                } else {
+                    "Hoje é dia de\n${activeSession?.title ?: selectedWorkout.title}"
+                },
                 style = MaterialTheme.typography.displaySmall,
                 color = colorScheme.onBackground
             )
@@ -311,8 +326,9 @@ fun TodayWorkoutScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    workouts.forEachIndexed { index, workout ->
-                        val isSelected = index == safeIndex
+                    schedule.workouts.forEach { status ->
+                        val workout = status.workout
+                        val isSelected = workout.id == selectedWorkout.id
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = if (isSelected) colorScheme.onSurface else colorScheme.surface,
@@ -322,17 +338,22 @@ fun TodayWorkoutScreen(
                             ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .clickable { selectedWorkoutIndex = index }
+                                // Com sessão em andamento o botão só retoma aquela.
+                                .clickable(enabled = activeSession == null) {
+                                    selectedWorkoutId = workout.id
+                                }
                         ) {
                             Text(
-                                text = workout.title,
+                                text = if (status.doneThisWeek) "✓ ${workout.title}" else workout.title,
                                 color = if (isSelected) colorScheme.surface else colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
+                                    .wrapContentHeight()
+                                    .padding(horizontal = 14.dp)
                             )
                         }
                     }
@@ -412,62 +433,7 @@ fun TodayWorkoutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Lista de exercícios com índice mono 01, 02
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colorScheme.surface,
-                border = BorderStroke(1.dp, colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    exercises.forEachIndexed { idx, ex ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = (idx + 1).toString().padStart(2, '0'),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(26.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ex.exerciseName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (ex.muscleGroup.isNotBlank()) {
-                                    Text(
-                                        text = ex.muscleGroup,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.size(12.dp))
-                            val loadPart = ex.targetLoadKg?.let {
-                                " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
-                            }.orEmpty()
-                            Text(
-                                text = "${ex.targetSets}×${ex.targetReps}$loadPart",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.onSurface
-                            )
-                        }
-                        if (idx < exercises.lastIndex) {
-                            HorizontalDivider(
-                                color = colorScheme.outline,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            ExerciseListCard(exercises, weightUnit)
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -476,6 +442,8 @@ fun TodayWorkoutScreen(
                 onClick = {
                     scope.launch {
                         val session = repository.startOrResumeSession(selectedWorkout)
+                        // A escolha manual vale até começar; depois volta à sugestão.
+                        selectedWorkoutId = null
                         onStartSession(session.id)
                     }
                 },
@@ -494,6 +462,70 @@ fun TodayWorkoutScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Lista de exercícios com índice mono 01, 02. Usada em Hoje e em Treinos. */
+@Composable
+internal fun ExerciseListCard(
+    exercises: List<CachedWorkoutExerciseEntity>,
+    weightUnit: WeightUnit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            exercises.forEachIndexed { idx, ex ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = (idx + 1).toString().padStart(2, '0'),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(26.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = ex.exerciseName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (ex.muscleGroup.isNotBlank()) {
+                            Text(
+                                text = ex.muscleGroup,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.size(12.dp))
+                    val loadPart = ex.targetLoadKg?.let {
+                        " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
+                    }.orEmpty()
+                    Text(
+                        text = "${ex.targetSets}×${ex.targetReps}$loadPart",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurface
+                    )
+                }
+                if (idx < exercises.lastIndex) {
+                    HorizontalDivider(
+                        color = colorScheme.outline,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
         }
     }
 }

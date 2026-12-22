@@ -51,7 +51,8 @@ import kotlin.math.sin
 fun WorkoutCompleteScreen(
     repository: WorkoutRepository,
     sessionId: String,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    doneLabel: String = "Voltar ao início"
 ) {
     val context = LocalContext.current
     var workoutTitle by remember { mutableStateOf("Treino concluído") }
@@ -190,7 +191,7 @@ fun WorkoutCompleteScreen(
                 )
             ) {
                 Text(
-                    text = "Voltar ao início",
+                    text = doneLabel,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }

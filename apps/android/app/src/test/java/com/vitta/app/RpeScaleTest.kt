@@ -49,5 +49,13 @@ class RpeScaleTest {
             )
         )
         assertEquals(0, VittaFormatters.formatDurationMinutes("2026-12-21T10:00:00Z", null))
+        assertEquals(
+            30,
+            VittaFormatters.formatDurationMinutes(
+                "2026-12-21T10:00:00.123456+00:00",
+                "2026-12-21T10:30:00.123456+00:00"
+            )
+        )
+        assertEquals(0, VittaFormatters.formatDurationMinutes("x", "2026-12-21T10:00:00Z"))
     }
 }
