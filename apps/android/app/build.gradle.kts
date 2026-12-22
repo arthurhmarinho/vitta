@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -15,10 +16,29 @@ val localProps = Properties().apply {
     }
 }
 
-fun resolveConfig(key: String, defaultValue: String = ""): String {
-    val raw = localProps.getProperty(key) ?: System.getenv(key) ?: defaultValue
-    return raw.trim().replace("\\", "\\\\").replace("\"", "\\\"")
+fun resolveRawConfig(key: String, defaultValue: String = ""): String {
+    return (localProps.getProperty(key) ?: System.getenv(key) ?: defaultValue).trim()
 }
+
+fun resolveConfig(key: String, defaultValue: String = ""): String {
+    return resolveRawConfig(key, defaultValue).replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
+val releaseKeystorePath = resolveRawConfig("VITTA_KEYSTORE_PATH")
+val releaseKeystoreFile = if (releaseKeystorePath.isNotEmpty()) {
+    val rawFile = File(releaseKeystorePath)
+    if (rawFile.isAbsolute) rawFile else rootProject.file(releaseKeystorePath)
+} else {
+    null
+}
+val releaseKeystorePassword = resolveRawConfig("VITTA_KEYSTORE_PASSWORD")
+val releaseKeyAlias = resolveRawConfig("VITTA_KEY_ALIAS", "vitta")
+val releaseKeyPassword = resolveRawConfig("VITTA_KEY_PASSWORD", releaseKeystorePassword)
+val hasReleaseSigning = releaseKeystoreFile != null &&
+    releaseKeystoreFile.exists() &&
+    releaseKeystorePassword.isNotEmpty() &&
+    releaseKeyAlias.isNotEmpty() &&
+    releaseKeyPassword.isNotEmpty()
 
 android {
     namespace = "com.vitta.app"
@@ -50,9 +70,23 @@ android {
         )
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
