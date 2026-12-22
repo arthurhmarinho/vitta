@@ -98,6 +98,15 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun `mapWorkoutsToEntities keeps API order in sortOrder`() {
+        val dtos = listOf("a" to "2026-12-01T10:00:00Z", "b" to "2026-12-20T10:00:00Z").map { (id, updated) ->
+            WorkoutDto(id = id, coachId = "c-1", title = id, sortOrder = 0, updatedAt = updated)
+        }
+        val (workouts, _) = WorkoutRepository.mapWorkoutsToEntities(dtos)
+        assertEquals(listOf("a" to 0, "b" to 1), workouts.map { it.id to it.sortOrder })
+    }
+
+    @Test
     fun `startOrResumeSession reuses existing IN_PROGRESS session`() = runTest {
         val workoutDao = FakeWorkoutDao()
         val sessionDao = FakeSessionDao()

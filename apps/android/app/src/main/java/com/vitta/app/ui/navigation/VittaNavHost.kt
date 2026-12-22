@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +42,7 @@ import com.vitta.app.ui.screens.LoginScreen
 import com.vitta.app.ui.screens.ProfileScreen
 import com.vitta.app.ui.screens.SignupScreen
 import com.vitta.app.ui.screens.StudentProgressScreen
+import com.vitta.app.ui.screens.StudentWorkoutsScreen
 import com.vitta.app.ui.screens.TodayWorkoutScreen
 import com.vitta.app.ui.screens.WorkoutCompleteScreen
 import com.vitta.app.ui.screens.WorkoutExecutionScreen
@@ -51,11 +53,13 @@ object VittaRoutes {
 
     // Student routes
     const val HOME = "home"
+    const val WORKOUTS = "workouts"
     const val NOTEBOOK = "notebook"
     const val PROGRESS = "progress"
     const val PROFILE = "profile"
     const val EXECUTE = "execute/{sessionId}"
     const val COMPLETE = "complete/{sessionId}"
+    const val HISTORY = "history/{sessionId}"
 
     // Coach routes
     const val COACH_ROSTER = "coach_roster"
@@ -65,6 +69,7 @@ object VittaRoutes {
 
     fun execute(sessionId: String) = "execute/$sessionId"
     fun complete(sessionId: String) = "complete/$sessionId"
+    fun history(sessionId: String) = "history/$sessionId"
     fun coachStudentDetail(studentId: String) = "coach_student_detail/$studentId"
     fun coachBuilder(studentId: String? = null) =
         if (!studentId.isNullOrBlank()) "coach_builder?studentId=$studentId" else "coach_builder"
@@ -79,6 +84,7 @@ private data class BottomTab(
 
 private val studentTabs = listOf(
     BottomTab(VittaRoutes.HOME, VittaRoutes.HOME, "Hoje", Icons.Outlined.FitnessCenter),
+    BottomTab(VittaRoutes.WORKOUTS, VittaRoutes.WORKOUTS, "Treinos", Icons.Outlined.Checklist),
     BottomTab(VittaRoutes.NOTEBOOK, VittaRoutes.NOTEBOOK, "Caderno", Icons.Outlined.Book),
     BottomTab(VittaRoutes.PROGRESS, VittaRoutes.PROGRESS, "Progresso", Icons.Outlined.BarChart)
 )
@@ -112,6 +118,7 @@ fun VittaApp(
     val isCoachUser = repository.isCoach()
     val isStudentTab = !isCoachUser && currentRoute in setOf(
         VittaRoutes.HOME,
+        VittaRoutes.WORKOUTS,
         VittaRoutes.NOTEBOOK,
         VittaRoutes.PROGRESS
     )
@@ -224,6 +231,20 @@ fun VittaApp(
                     onOpenProfile = onNavigateToProfile
                 )
             }
+            composable(VittaRoutes.WORKOUTS) {
+                StudentWorkoutsScreen(
+                    repository = repository,
+                    weightUnit = preferences.weightUnit,
+                    weeklyGoal = weeklyGoal,
+                    onStartSession = { sessionId ->
+                        navController.navigate(VittaRoutes.execute(sessionId))
+                    },
+                    onOpenSession = { sessionId ->
+                        navController.navigate(VittaRoutes.history(sessionId))
+                    },
+                    onOpenProfile = onNavigateToProfile
+                )
+            }
             composable(VittaRoutes.NOTEBOOK) {
                 ExerciseNotebookScreen(
                     repository = repository,
@@ -291,6 +312,19 @@ fun VittaApp(
                             popUpTo(VittaRoutes.HOME) { inclusive = true }
                         }
                     }
+                )
+            }
+
+            composable(
+                route = VittaRoutes.HISTORY,
+                arguments = listOf(navArgument("sessionId") { type = NavType.StringType })
+            ) { entry ->
+                val sessionId = entry.arguments?.getString("sessionId") ?: return@composable
+                WorkoutCompleteScreen(
+                    repository = repository,
+                    sessionId = sessionId,
+                    onDone = { navController.popBackStack(VittaRoutes.HISTORY, inclusive = true) },
+                    doneLabel = "Voltar"
                 )
             }
 

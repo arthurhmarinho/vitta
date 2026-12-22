@@ -157,7 +157,7 @@ export default async function AppHomePage() {
       .eq("student_id", user.id)
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
-      .order("updated_at", { ascending: false }),
+      .order("created_at", { ascending: true }),
   ]);
 
   let coachName: string | null = null;

@@ -665,7 +665,7 @@ private fun ProfileTextField(
 }
 
 @Composable
-private fun <T> SegmentedSelector(
+internal fun <T> SegmentedSelector(
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit
