@@ -15,30 +15,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,20 +54,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.R
 import com.vitta.app.data.local.CachedWorkoutEntity
+import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
+import com.vitta.app.ui.components.UserAvatar
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.VittaFormatters
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Composable
 fun TodayWorkoutScreen(
     repository: WorkoutRepository,
+    weightUnit: WeightUnit,
+    weeklyGoal: Int,
     onStartSession: (String) -> Unit,
-    onLogout: () -> Unit
+    onOpenProfile: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
 
     val workouts by repository.observeWorkouts().collectAsState(initial = emptyList())
     val activeSession by repository.observeActiveSession().collectAsState(initial = null)
@@ -87,7 +89,6 @@ fun TodayWorkoutScreen(
     var inviteCode by remember { mutableStateOf("") }
     var inviteError by remember { mutableStateOf<String?>(null) }
     var isRedeeming by remember { mutableStateOf(false) }
-    var showLogoutConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isRefreshing = true
@@ -100,45 +101,44 @@ fun TodayWorkoutScreen(
     val safeIndex = selectedWorkoutIndex.coerceIn(0, (workouts.size - 1).coerceAtLeast(0))
     val selectedWorkout: CachedWorkoutEntity? = workouts.getOrNull(safeIndex)
     val exercises by remember(selectedWorkout?.id) {
-        if (selectedWorkout != null) {
-            repository.observeExercises(selectedWorkout.id)
-        } else {
-            kotlinx.coroutines.flow.flowOf(emptyList())
-        }
+        if (selectedWorkout != null) repository.observeExercises(selectedWorkout.id)
+        else flowOf(emptyList())
     }.collectAsState(initial = emptyList())
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(VittaColors.Paper)
-            .systemBarsPadding()
+            .background(colorScheme.background)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // Topo: marca + data + badge sync + refresh + sair
+        // Header limpo: logo 28dp + data + ponto sync + refresh + avatar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_vitta_logo),
                     contentDescription = "Vitta",
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(28.dp)
                 )
-                Spacer(modifier = Modifier.size(10.dp))
-                Text(
-                    text = VittaFormatters.formatShortDate(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = VittaColors.MutedText
-                )
+                Column {
+                    Text(
+                        text = VittaFormatters.formatShortDate(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurface
+                    )
+                    SyncDotStatus(isOffline = isOffline, pendingCount = pendingCount)
+                }
             }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SyncBadge(
-                    isOffline = isOffline,
-                    pendingCount = pendingCount
-                )
                 IconButton(
                     onClick = {
                         scope.launch {
@@ -153,40 +153,32 @@ fun TodayWorkoutScreen(
                             isRefreshing = false
                         }
                     },
-                    enabled = !isRefreshing
+                    enabled = !isRefreshing,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     if (isRefreshing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = VittaColors.Ink
+                            color = colorScheme.onSurface
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Refresh,
+                            imageVector = Icons.Outlined.Refresh,
                             contentDescription = "Atualizar",
-                            tint = VittaColors.Ink
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-                IconButton(
-                    onClick = {
-                        if (pendingCount > 0) {
-                            showLogoutConfirm = true
-                        } else {
-                            scope.launch {
-                                repository.logout()
-                                onLogout()
-                            }
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = "Sair",
-                        tint = VittaColors.Ink
-                    )
-                }
+
+                UserAvatar(
+                    name = repository.currentUserName() ?: repository.currentUserEmail(),
+                    avatarUrl = repository.currentUserAvatarUrl(),
+                    roleAccent = colorScheme.primary,
+                    size = 34.dp,
+                    onClick = onOpenProfile
+                )
             }
         }
 
@@ -194,73 +186,75 @@ fun TodayWorkoutScreen(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = syncNotice.orEmpty(),
-                style = MaterialTheme.typography.labelMedium,
-                color = VittaColors.MutedText
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant
             )
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
         if (selectedWorkout == null) {
-            // Sem treinos ainda — card "Conectar com seu coach"
             Text(
                 text = "Bem-vindo ao Vitta.",
                 style = MaterialTheme.typography.displaySmall,
-                color = VittaColors.Ink
+                color = colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Ainda não há treinos atribuídos para você.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = VittaColors.MutedText
+                color = colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = VittaColors.SurfaceCard,
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
                         text = "Conectar com seu coach",
                         style = MaterialTheme.typography.titleLarge,
-                        color = VittaColors.Ink
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Digite o código de convite de 8 caracteres que seu coach enviou.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VittaColors.MutedText
+                        color = colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
                         value = inviteCode,
                         onValueChange = {
                             inviteCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(12)
                             inviteError = null
                         },
-                        label = { Text("Código de convite") },
+                        placeholder = { Text("EX: ABCD1234") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = VittaColors.Ink,
-                            unfocusedBorderColor = VittaColors.MonoMuted,
-                            focusedLabelColor = VittaColors.Ink,
-                            cursorColor = VittaColors.Orange
+                            focusedContainerColor = colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            unfocusedContainerColor = colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = colorScheme.onSurface.copy(alpha = 0.45f),
+                            unfocusedBorderColor = colorScheme.outline,
+                            cursorColor = colorScheme.primary
                         )
                     )
                     if (inviteError != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = inviteError.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = VittaColors.Error
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.error
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Button(
                         onClick = {
                             if (inviteCode.length < 6) {
@@ -284,30 +278,29 @@ fun TodayWorkoutScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = VittaColors.Orange,
-                            contentColor = VittaColors.Paper
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary
                         )
                     ) {
                         if (isRedeeming) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = VittaColors.Paper
+                                color = colorScheme.onPrimary
                             )
                         } else {
-                            Text("Conectar", fontWeight = FontWeight.Bold)
+                            Text("Conectar", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         } else {
-            // Aluno com treinos em cache
             Text(
                 text = "Hoje é dia de\n${selectedWorkout.title}",
                 style = MaterialTheme.typography.displaySmall,
-                color = VittaColors.Ink
+                color = colorScheme.onBackground
             )
 
             if (workouts.size > 1) {
@@ -322,18 +315,20 @@ fun TodayWorkoutScreen(
                         val isSelected = index == safeIndex
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (isSelected) VittaColors.Ink else VittaColors.SurfaceCard,
+                            color = if (isSelected) colorScheme.onSurface else colorScheme.surface,
                             border = BorderStroke(
                                 1.dp,
-                                if (isSelected) VittaColors.Ink else VittaColors.MonoMuted
+                                if (isSelected) colorScheme.onSurface else colorScheme.outline
                             ),
-                            modifier = Modifier.clickable { selectedWorkoutIndex = index }
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { selectedWorkoutIndex = index }
                         ) {
                             Text(
                                 text = workout.title,
-                                color = if (isSelected) VittaColors.Paper else VittaColors.Ink,
+                                color = if (isSelected) colorScheme.surface else colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -344,128 +339,128 @@ fun TodayWorkoutScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Card escuro de progresso semanal
-            val weeklyGoal = 4
+            // Card minimalista hairline de meta semanal
+            val goal = weeklyGoal.coerceIn(1, 7)
+            val progressFraction = (weeklyCompleted.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = VittaColors.Ink
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Semana: $weeklyCompleted de $weeklyGoal treinos feitos",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = VittaColors.Paper
+                            text = "Semana · $weeklyCompleted de $goal",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface
                         )
                         if (selectedWorkout.estimatedMinutes != null) {
                             Text(
                                 text = "${selectedWorkout.estimatedMinutes} min",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = VittaColors.Volt
+                                color = colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        repeat(weeklyGoal) { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        if (idx < weeklyCompleted) VittaColors.Volt
-                                        else VittaColors.Paper.copy(alpha = 0.2f)
-                                    )
-                            )
-                        }
-                    }
+                    LinearProgressIndicator(
+                        progress = { progressFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = colorScheme.primary,
+                        trackColor = colorScheme.surfaceVariant
+                    )
                 }
             }
 
             if (!selectedWorkout.coachNote.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = VittaColors.Volt
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.22f))
                 ) {
                     Text(
                         text = "${selectedWorkout.coachName}: \"${selectedWorkout.coachNote}\"",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = VittaColors.Ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurface,
                         modifier = Modifier.padding(14.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Lista de exercícios
+            // Lista de exercícios com índice mono 01, 02
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = VittaColors.SurfaceCard,
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
                     exercises.forEachIndexed { idx, ex ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                text = (idx + 1).toString().padStart(2, '0'),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(26.dp)
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = ex.exerciseName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = VittaColors.Ink
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (ex.muscleGroup.isNotBlank()) {
                                     Text(
                                         text = ex.muscleGroup,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = VittaColors.MutedText
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.size(12.dp))
                             val loadPart = ex.targetLoadKg?.let {
-                                " · ${VittaFormatters.formatLoadWithUnit(it)}"
+                                " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
                             }.orEmpty()
                             Text(
                                 text = "${ex.targetSets}×${ex.targetReps}$loadPart",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = VittaColors.Ink
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurface
                             )
                         }
                         if (idx < exercises.lastIndex) {
                             HorizontalDivider(
-                                color = VittaColors.MonoMuted.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(horizontal = 18.dp)
+                                color = colorScheme.outline,
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            val buttonLabel = if (activeSession != null) "Retomar treino →" else "Começar →"
+            val buttonLabel = if (activeSession != null) "Retomar treino" else "Começar treino"
             Button(
                 onClick = {
                     scope.launch {
@@ -475,107 +470,49 @@ fun TodayWorkoutScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = VittaColors.Orange,
-                    contentColor = VittaColors.Paper
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary
                 )
             ) {
                 Text(
                     text = buttonLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
-    }
-
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Treinos pendentes") },
-            text = {
-                Text(
-                    "Você tem $pendingCount treino(s) salvo(s) offline ainda não sincronizado(s). " +
-                        "Se sair agora, esses dados locais serão apagados."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutConfirm = false
-                        scope.launch {
-                            repository.logout()
-                            onLogout()
-                        }
-                    }
-                ) {
-                    Text("Sair mesmo assim", color = VittaColors.Error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancelar", color = VittaColors.Ink)
-                }
-            }
-        )
     }
 }
 
 @Composable
-private fun SyncBadge(
+private fun SyncDotStatus(
     isOffline: Boolean,
     pendingCount: Int
 ) {
-    val (label, bg, fg, icon) = when {
-        pendingCount > 0 -> Quadruple(
-            "$pendingCount pendente(s)",
-            VittaColors.Volt,
-            VittaColors.Ink,
-            Icons.Default.Sync
-        )
-        isOffline -> Quadruple(
-            "Offline",
-            VittaColors.MonoMuted,
-            VittaColors.Ink,
-            Icons.Default.CloudOff
-        )
-        else -> Quadruple(
-            "Sincronizado",
-            VittaColors.SurfaceCard,
-            VittaColors.MutedText,
-            Icons.Default.CloudDone
-        )
+    val colorScheme = MaterialTheme.colorScheme
+    val (dotColor, label) = when {
+        pendingCount > 0 -> colorScheme.primary to "$pendingCount pendente${if (pendingCount == 1) "" else "s"}"
+        isOffline -> colorScheme.onSurfaceVariant to "Offline"
+        else -> VittaColors.Positive to "Sincronizado"
     }
 
-    Surface(
-        shape = CircleShape,
-        color = bg,
-        border = BorderStroke(1.dp, VittaColors.MonoMuted.copy(alpha = 0.7f))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = fg,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = fg
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant
+        )
     }
 }
-
-private data class Quadruple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)
