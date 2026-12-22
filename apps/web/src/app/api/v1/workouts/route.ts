@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       .eq("student_id", ctx.user.id)
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
-      .order("updated_at", { ascending: false });
+      .order("created_at", { ascending: true });
 
     if (error) {
       return apiError(500, "WORKOUTS_FETCH_FAILED", "Não foi possível carregar os treinos.");
