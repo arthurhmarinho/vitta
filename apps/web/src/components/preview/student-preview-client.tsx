@@ -9,7 +9,6 @@ import { AppTopbar, type TopbarNavItem } from "@/components/layout/app-topbar";
 
 type UserPreferences = {
   unit: "kg" | "lb";
-  weeklyGoal: number;
 };
 
 type ExerciseEvolution = {
@@ -153,12 +152,14 @@ function formatWeight(kg: number, unit: "kg" | "lb"): string {
   return `${kg.toFixed(1).replace(".", ",")} kg`;
 }
 
+// A meta real é definida pelo coach; a prévia usa um valor fixo.
+const PREVIEW_WEEKLY_GOAL = 4;
+
 export function StudentPreviewClient() {
   const [activeNav, setActiveNav] = useState("hoje");
   const [selectedExerciseId, setSelectedExerciseId] = useState("agachamento");
   const [preferences, setPreferences] = useState<UserPreferences>({
     unit: "kg",
-    weeklyGoal: 4,
   });
 
   useEffect(() => {
@@ -168,12 +169,6 @@ export function StudentPreviewClient() {
       const parsed = JSON.parse(raw) as Partial<UserPreferences>;
       setPreferences((prev) => ({
         unit: parsed.unit === "kg" || parsed.unit === "lb" ? parsed.unit : prev.unit,
-        weeklyGoal:
-          typeof parsed.weeklyGoal === "number" &&
-          parsed.weeklyGoal >= 1 &&
-          parsed.weeklyGoal <= 7
-            ? parsed.weeklyGoal
-            : prev.weeklyGoal,
       }));
     } catch {
       // Ignora preferência inválida salva localmente.
@@ -184,7 +179,7 @@ export function StudentPreviewClient() {
     EVOLUTIONS.find((item) => item.id === selectedExerciseId) ?? EVOLUTIONS[0];
 
   const completedInFourWeeks = LAST_FOUR_WEEKS.filter(Boolean).length;
-  const weekProgressPct = Math.min(100, Math.round((4 / preferences.weeklyGoal) * 100));
+  const weekProgressPct = Math.min(100, Math.round((4 / PREVIEW_WEEKLY_GOAL) * 100));
 
   function handleSelectNav(id: string) {
     setActiveNav(id);
@@ -219,7 +214,7 @@ export function StudentPreviewClient() {
 
           <div className="flex items-center gap-3">
             <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
-              4/{preferences.weeklyGoal} na semana
+              4/{PREVIEW_WEEKLY_GOAL} na semana
             </span>
             <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
               <div
@@ -344,7 +339,7 @@ export function StudentPreviewClient() {
                 </span>
               </div>
               <p className="mt-1 text-sm font-semibold text-[var(--app-fg)] tabular-nums">
-                {completedInFourWeeks} de {preferences.weeklyGoal * 4} treinos
+                {completedInFourWeeks} de {PREVIEW_WEEKLY_GOAL * 4} treinos
               </p>
 
               <div

@@ -98,6 +98,7 @@ fun VittaApp(
 ) {
     val navController = rememberNavController()
     val preferences by preferencesStorage.preferences.collectAsState()
+    val weeklyGoal by repository.weeklyGoal.collectAsState()
     val colorScheme = MaterialTheme.colorScheme
 
     val startDestination = when {
@@ -216,7 +217,7 @@ fun VittaApp(
                 TodayWorkoutScreen(
                     repository = repository,
                     weightUnit = preferences.weightUnit,
-                    weeklyGoal = preferences.weeklyGoal,
+                    weeklyGoal = weeklyGoal,
                     onStartSession = { sessionId ->
                         navController.navigate(VittaRoutes.execute(sessionId))
                     },
@@ -234,7 +235,7 @@ fun VittaApp(
                 StudentProgressScreen(
                     repository = repository,
                     weightUnit = preferences.weightUnit,
-                    weeklyGoal = preferences.weeklyGoal,
+                    weeklyGoal = weeklyGoal,
                     isDarkTheme = isDarkTheme,
                     onNavigateToProfile = onNavigateToProfile,
                     onGoToToday = {

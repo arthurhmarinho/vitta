@@ -18,14 +18,19 @@ const sampleProfile = {
   updated_at: "2026-12-21T00:00:00.000Z",
 };
 
-function makeSelectSupabase(result: { data: unknown; error: unknown }) {
+function makeSelectSupabase(
+  result: { data: unknown; error: unknown },
+  link: { data: unknown; error: unknown } = { data: null, error: null }
+) {
   return {
-    from: vi.fn().mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          maybeSingle: vi.fn().mockResolvedValue(result),
-        }),
-      }),
+    from: vi.fn((table: string) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        limit: () => chain,
+        maybeSingle: async () => (table === "coach_students" ? link : result),
+      };
+      return chain;
     }),
   };
 }
@@ -72,8 +77,46 @@ describe("/api/v1/me route handlers", () => {
       data: {
         user: { id: "user-1", email: "marina@vitta.app" },
         profile: sampleProfile,
+        weekly_goal: null,
       },
     });
+  });
+
+  async function getAs(
+    role: "student" | "coach",
+    link: { data: unknown; error: unknown }
+  ) {
+    const supabase = makeSelectSupabase(
+      { data: { ...sampleProfile, role }, error: null },
+      link
+    );
+    mockedAuth.mockResolvedValueOnce({
+      user: { id: "user-1", email: "marina@vitta.app" },
+      supabase,
+    } as never);
+    const res = await GET(new Request("http://localhost/api/v1/me"));
+    return { res, body: await res.json(), supabase };
+  }
+
+  it("GET returns the coach-defined weekly_goal for a linked student", async () => {
+    const { body } = await getAs("student", { data: { weekly_goal: 3 }, error: null });
+    expect(body.data.weekly_goal).toBe(3);
+  });
+
+  it("GET returns weekly_goal null for a student without coach", async () => {
+    const { body } = await getAs("student", { data: null, error: null });
+    expect(body.data.weekly_goal).toBeNull();
+  });
+
+  it("GET returns weekly_goal null for a coach without querying links", async () => {
+    const { body, supabase } = await getAs("coach", { data: null, error: null });
+    expect(body.data.weekly_goal).toBeNull();
+    expect(supabase.from).not.toHaveBeenCalledWith("coach_students");
+  });
+
+  it("GET returns 500 when the link query fails", async () => {
+    const { res } = await getAs("student", { data: null, error: { message: "boom" } });
+    expect(res.status).toBe(500);
   });
 
   it("PATCH returns 400 on invalid payload or role injection", async () => {

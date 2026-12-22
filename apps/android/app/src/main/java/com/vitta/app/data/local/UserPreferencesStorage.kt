@@ -19,8 +19,7 @@ enum class WeightUnit(val label: String, val factorFromKg: Double) {
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val weightUnit: WeightUnit = WeightUnit.KG,
-    val weeklyGoal: Int = 4
+    val weightUnit: WeightUnit = WeightUnit.KG
 )
 
 class UserPreferencesStorage(context: Context) {
@@ -33,7 +32,6 @@ class UserPreferencesStorage(context: Context) {
     private fun readFromPrefs(): UserPreferences {
         val themeRaw = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
         val unitRaw = prefs.getString(KEY_WEIGHT_UNIT, WeightUnit.KG.name)
-        val goal = prefs.getInt(KEY_WEEKLY_GOAL, DEFAULT_WEEKLY_GOAL).coerceIn(1, 7)
 
         val theme = runCatching { ThemeMode.valueOf(themeRaw ?: ThemeMode.SYSTEM.name) }
             .getOrDefault(ThemeMode.SYSTEM)
@@ -42,8 +40,7 @@ class UserPreferencesStorage(context: Context) {
 
         return UserPreferences(
             themeMode = theme,
-            weightUnit = unit,
-            weeklyGoal = goal
+            weightUnit = unit
         )
     }
 
@@ -57,17 +54,9 @@ class UserPreferencesStorage(context: Context) {
         _preferences.value = _preferences.value.copy(weightUnit = unit)
     }
 
-    fun setWeeklyGoal(goal: Int) {
-        val clamped = goal.coerceIn(1, 7)
-        prefs.edit().putInt(KEY_WEEKLY_GOAL, clamped).apply()
-        _preferences.value = _preferences.value.copy(weeklyGoal = clamped)
-    }
-
     private companion object {
         const val PREFS_NAME = "vitta_user_preferences"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_WEIGHT_UNIT = "weight_unit"
-        const val KEY_WEEKLY_GOAL = "weekly_goal"
-        const val DEFAULT_WEEKLY_GOAL = 4
     }
 }

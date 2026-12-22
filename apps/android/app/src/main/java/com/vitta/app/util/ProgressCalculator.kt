@@ -17,7 +17,7 @@ data class ConsistencyDay(
 data class ConsistencyGrid(
     val days: List<ConsistencyDay>,
     val completedSessions: Int,
-    val targetSessions: Int
+    val targetSessions: Int?
 )
 
 data class ExerciseGain(
@@ -67,11 +67,11 @@ object ProgressCalculator {
 
     fun buildConsistencyGrid(
         sessions: List<LocalSessionEntity>,
-        weeklyGoal: Int = 4,
+        weeklyGoal: Int?,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): ConsistencyGrid {
-        val goal = weeklyGoal.coerceIn(1, 7)
+        val goal = weeklyGoal?.coerceIn(1, 7)
         val doneDates = sessions
             .asSequence()
             .filter { !it.completedAt.isNullOrBlank() }
@@ -86,7 +86,7 @@ object ProgressCalculator {
         return ConsistencyGrid(
             days = days,
             completedSessions = days.count { it.done },
-            targetSessions = goal * 4
+            targetSessions = goal?.times(4)
         )
     }
 

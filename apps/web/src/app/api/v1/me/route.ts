@@ -23,12 +23,30 @@ export async function GET(request: Request) {
     return apiError(404, "PROFILE_NOT_FOUND", "Perfil não encontrado.");
   }
 
+  let weeklyGoal: number | null = null;
+  if (profile.role === "student") {
+    const { data: link, error: linkError } = await ctx.supabase
+      .from("coach_students")
+      .select("weekly_goal")
+      .eq("student_id", ctx.user.id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+
+    // Erro não vira null: o app trataria como "sem coach" e apagaria a meta salva.
+    if (linkError) {
+      return apiError(500, "LINK_FETCH_FAILED", "Não foi possível carregar o vínculo.");
+    }
+    weeklyGoal = link?.weekly_goal ?? null;
+  }
+
   return ok({
     user: {
       id: ctx.user.id,
       email: ctx.user.email ?? null,
     },
     profile,
+    weekly_goal: weeklyGoal,
   });
 }
 
