@@ -10,5 +10,8 @@ export function getAppNavItems(role: UserRole): TopbarNavItem[] {
     ];
   }
 
-  return [{ id: "hoje", label: "Hoje", href: "/app" }];
+  return [
+    { id: "hoje", label: "Hoje", href: "/app" },
+    { id: "progresso", label: "Progresso", href: "/app/progresso" },
+  ];
 }

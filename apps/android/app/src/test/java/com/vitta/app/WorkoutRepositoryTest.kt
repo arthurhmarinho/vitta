@@ -265,6 +265,7 @@ private class FakeWorkoutDao : WorkoutDao {
         exercises.map { list -> list.filter { it.workoutId == workoutId } }
     override suspend fun getExercisesForWorkout(workoutId: String) =
         exercises.value.filter { it.workoutId == workoutId }
+    override fun observeAllExercises(): Flow<List<CachedWorkoutExerciseEntity>> = exercises
     override suspend fun insertWorkouts(workouts: List<CachedWorkoutEntity>) {
         this.workouts.value = workouts
     }
@@ -309,6 +310,19 @@ private class FakeSessionDao : SessionDao {
         sets.map { list -> list.filter { it.sessionId == sessionId } }
     override suspend fun getSetsForSession(sessionId: String): List<LocalSetEntity> =
         sets.value.filter { it.sessionId == sessionId }
+    override fun observeCompletedSessions(): Flow<List<LocalSessionEntity>> =
+        sessions.map { list ->
+            list.filter { it.syncStatus != SyncStatus.IN_PROGRESS }
+                .sortedByDescending { it.startedAt }
+        }
+    override fun observeCompletedSets(): Flow<List<LocalSetEntity>> =
+        sets.map { list ->
+            val completedIds = sessions.value
+                .filter { it.syncStatus != SyncStatus.IN_PROGRESS }
+                .map { it.id }
+                .toSet()
+            list.filter { it.sessionId in completedIds }
+        }
     override suspend fun upsertSet(set: LocalSetEntity) {
         sets.value = sets.value.filterNot { it.id == set.id } + set
     }

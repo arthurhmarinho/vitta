@@ -41,6 +41,21 @@ interface SessionDao {
     @Query("SELECT * FROM local_sets WHERE sessionId = :sessionId ORDER BY performedAt ASC, setNumber ASC")
     suspend fun getSetsForSession(sessionId: String): List<LocalSetEntity>
 
+    @Query(
+        "SELECT * FROM local_sessions " +
+            "WHERE syncStatus != '${SyncStatus.IN_PROGRESS}' " +
+            "ORDER BY startedAt DESC"
+    )
+    fun observeCompletedSessions(): Flow<List<LocalSessionEntity>>
+
+    @Query(
+        "SELECT s.* FROM local_sets s " +
+            "INNER JOIN local_sessions ws ON ws.id = s.sessionId " +
+            "WHERE ws.syncStatus != '${SyncStatus.IN_PROGRESS}' " +
+            "ORDER BY ws.startedAt ASC, s.setNumber ASC"
+    )
+    fun observeCompletedSets(): Flow<List<LocalSetEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSet(set: LocalSetEntity)
 
