@@ -65,7 +65,9 @@ import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
 import com.vitta.app.ui.components.UserAvatar
 import com.vitta.app.ui.theme.VittaColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 fun ProfileScreen(
@@ -115,6 +117,8 @@ fun ProfileScreen(
         isUploadingAvatar = true
         profileFeedback = null
         scope.launch {
+            // O uploader não renova o JWT; esta chamada passa pelo cliente que renova em 401.
+            repository.fetchAndStoreProfile()
             avatarUploader.uploadAvatar(uri)
                 .onSuccess { uploadedUrl ->
                     repository.updateProfile(avatarUrl = uploadedUrl)
@@ -123,11 +127,11 @@ fun ProfileScreen(
                             profileFeedback = "Foto atualizada." to false
                         }
                         .onFailure {
-                            profileFeedback = (it.message ?: "Erro ao salvar URL da foto.") to true
+                            profileFeedback = avatarErrorMessage(it, "Erro ao salvar URL da foto.") to true
                         }
                 }
                 .onFailure {
-                    profileFeedback = (it.message ?: "Erro ao enviar foto.") to true
+                    profileFeedback = avatarErrorMessage(it, "Erro ao enviar foto.") to true
                 }
             isUploadingAvatar = false
         }
@@ -643,6 +647,12 @@ fun ProfileScreen(
             }
         )
     }
+}
+
+private fun avatarErrorMessage(error: Throwable, fallback: String): String {
+    if (error is CancellationException) throw error
+    if (error is IOException) return "Sem conexão. Tente enviar a foto novamente."
+    return error.message ?: fallback
 }
 
 @Composable
