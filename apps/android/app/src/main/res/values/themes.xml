@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Vitta" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F4EFE6</item>
+        <item name="android:navigationBarColor">#F4EFE6</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -1,0 +1,21 @@
+package com.vitta.app
+
+import android.content.Context
+import com.vitta.app.data.local.VittaDatabase
+import com.vitta.app.data.remote.EncryptedTokenStorage
+import com.vitta.app.data.remote.NetworkClientFactory
+import com.vitta.app.data.repository.WorkoutRepository
+
+class AppContainer(context: Context) {
+    val database = VittaDatabase.getInstance(context)
+    val tokenStorage = EncryptedTokenStorage(context)
+    val authApi = NetworkClientFactory.createSupabaseAuthApi()
+    val vittaApi = NetworkClientFactory.createVittaApi(tokenStorage, authApi)
+    val repository = WorkoutRepository(
+        workoutDao = database.workoutDao(),
+        sessionDao = database.sessionDao(),
+        authApi = authApi,
+        vittaApi = vittaApi,
+        tokenStorage = tokenStorage
+    )
+}
