@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   Archive,
+  BarChart3,
   Dumbbell,
   Pencil,
   Plus,
@@ -285,9 +286,12 @@ export function RosterClient({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-[var(--app-fg)]">
+                          <Link
+                            href={`/app/alunos/${student.student_id}`}
+                            className="block truncate text-sm font-medium text-[var(--app-fg)] hover:text-vitta-blue hover:underline"
+                          >
                             {student.profile.full_name}
-                          </p>
+                          </Link>
                           <p className="truncate text-xs text-[var(--app-fg-muted)]">
                             {student.profile.handle ? `@${student.profile.handle}` : "Sem handle"}
                             {student.notes ? ` · ${student.notes}` : ""}
@@ -303,6 +307,13 @@ export function RosterClient({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
+                        <Link
+                          href={`/app/alunos/${student.student_id}`}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--app-border)] px-2 text-xs font-medium text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
+                        >
+                          <BarChart3 className="h-3 w-3" />
+                          Progresso
+                        </Link>
                         {student.status === "active" ? (
                           <Link
                             href={`/app/treinos/novo?student=${student.student_id}`}
