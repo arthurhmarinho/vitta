@@ -8,7 +8,6 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,14 +80,12 @@ private data class BottomTab(
 private val studentTabs = listOf(
     BottomTab(VittaRoutes.HOME, VittaRoutes.HOME, "Hoje", Icons.Outlined.FitnessCenter),
     BottomTab(VittaRoutes.NOTEBOOK, VittaRoutes.NOTEBOOK, "Caderno", Icons.Outlined.Book),
-    BottomTab(VittaRoutes.PROGRESS, VittaRoutes.PROGRESS, "Progresso", Icons.Outlined.BarChart),
-    BottomTab(VittaRoutes.PROFILE, VittaRoutes.PROFILE, "Perfil", Icons.Outlined.PersonOutline)
+    BottomTab(VittaRoutes.PROGRESS, VittaRoutes.PROGRESS, "Progresso", Icons.Outlined.BarChart)
 )
 
 private val coachTabs = listOf(
     BottomTab(VittaRoutes.COACH_ROSTER, VittaRoutes.COACH_ROSTER, "Turma", Icons.Outlined.Groups),
-    BottomTab(VittaRoutes.coachBuilder(), VittaRoutes.COACH_BUILDER, "Novo treino", Icons.Outlined.AddCircleOutline),
-    BottomTab(VittaRoutes.PROFILE, VittaRoutes.PROFILE, "Perfil", Icons.Outlined.PersonOutline)
+    BottomTab(VittaRoutes.coachBuilder(), VittaRoutes.COACH_BUILDER, "Novo treino", Icons.Outlined.AddCircleOutline)
 )
 
 @Composable
@@ -115,14 +112,12 @@ fun VittaApp(
     val isStudentTab = !isCoachUser && currentRoute in setOf(
         VittaRoutes.HOME,
         VittaRoutes.NOTEBOOK,
-        VittaRoutes.PROGRESS,
-        VittaRoutes.PROFILE
+        VittaRoutes.PROGRESS
     )
     val isCoachTab = isCoachUser && currentRoute in setOf(
         VittaRoutes.COACH_ROSTER,
         VittaRoutes.COACH_BUILDER,
-        VittaRoutes.COACH_BUILDER_BASE,
-        VittaRoutes.PROFILE
+        VittaRoutes.COACH_BUILDER_BASE
     )
     val showBottomBar = isStudentTab || isCoachTab
     val activeTabs = if (isCoachUser) coachTabs else studentTabs
@@ -137,13 +132,7 @@ fun VittaApp(
     }
 
     val onNavigateToProfile: () -> Unit = {
-        if (currentRoute != VittaRoutes.PROFILE) {
-            navController.navigate(VittaRoutes.PROFILE) {
-                popUpTo(activePopUpRoot) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
+        navController.navigate(VittaRoutes.PROFILE) { launchSingleTop = true }
     }
 
     Scaffold(
@@ -237,7 +226,8 @@ fun VittaApp(
             composable(VittaRoutes.NOTEBOOK) {
                 ExerciseNotebookScreen(
                     repository = repository,
-                    weightUnit = preferences.weightUnit
+                    weightUnit = preferences.weightUnit,
+                    onNavigateToProfile = onNavigateToProfile
                 )
             }
             composable(VittaRoutes.PROGRESS) {
@@ -246,6 +236,7 @@ fun VittaApp(
                     weightUnit = preferences.weightUnit,
                     weeklyGoal = preferences.weeklyGoal,
                     isDarkTheme = isDarkTheme,
+                    onNavigateToProfile = onNavigateToProfile,
                     onGoToToday = {
                         navController.navigate(VittaRoutes.HOME) {
                             popUpTo(VittaRoutes.HOME) { saveState = true }
@@ -260,6 +251,8 @@ fun VittaApp(
                     repository = repository,
                     preferencesStorage = preferencesStorage,
                     avatarUploader = avatarUploader,
+                    // Com a rota explícita, um toque duplo na seta não esvazia a pilha.
+                    onBack = { navController.popBackStack(VittaRoutes.PROFILE, inclusive = true) },
                     onLogout = {
                         navController.navigate(VittaRoutes.LOGIN) {
                             popUpTo(0) { inclusive = true }

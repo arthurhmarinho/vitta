@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.TitleWithAvatar
 import com.vitta.app.util.NotebookEntry
 import com.vitta.app.util.ProgressCalculator
 import com.vitta.app.util.VittaFormatters
@@ -45,6 +46,7 @@ import com.vitta.app.util.VittaFormatters
 fun ExerciseNotebookScreen(
     repository: WorkoutRepository,
     weightUnit: WeightUnit,
+    onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -67,11 +69,7 @@ fun ExerciseNotebookScreen(
             .statusBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text(
-            text = "Caderno",
-            style = MaterialTheme.typography.displaySmall,
-            color = colorScheme.onBackground
-        )
+        TitleWithAvatar("Caderno", repository, onNavigateToProfile)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "Histórico de séries por exercício salvo no seu aparelho.",
