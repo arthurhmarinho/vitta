@@ -12,6 +12,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { compressAvatar, MAX_AVATAR_INPUT_BYTES } from "@/lib/avatar";
 import { createClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/lib/supabase/types";
 
@@ -29,7 +30,6 @@ type UserMenuProps = {
   mode: "app" | "preview";
 };
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function getInitials(name: string): string {
@@ -42,12 +42,6 @@ function getInitials(name: string): string {
 function getShortName(name: string): string {
   const first = name.trim().split(/\s+/)[0];
   return first || "Perfil";
-}
-
-function fileExtension(mime: string): string {
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  return "jpg";
 }
 
 export function UserMenu({ user, mode }: UserMenuProps) {
@@ -151,10 +145,10 @@ export function UserMenu({ user, mode }: UserMenuProps) {
       return;
     }
 
-    if (file.size > MAX_AVATAR_BYTES) {
+    if (file.size > MAX_AVATAR_INPUT_BYTES) {
       setFeedback({
         type: "error",
-        text: "A foto deve ter no máximo 2 MB.",
+        text: "A foto deve ter no máximo 15 MB.",
       });
       return;
     }
@@ -241,15 +235,22 @@ export function UserMenu({ user, mode }: UserMenuProps) {
       let nextAvatarUrl: string | null | undefined;
 
       if (selectedFile) {
+        let jpeg: Blob;
+        try {
+          jpeg = await compressAvatar(selectedFile);
+        } catch {
+          setFeedback({ type: "error", text: "Não foi possível ler esta imagem." });
+          return;
+        }
+
         const supabase = createClient();
-        const ext = fileExtension(selectedFile.type);
-        const filePath = `${profile.id}/avatar.${ext}`;
+        const filePath = `${profile.id}/avatar.jpg`;
 
         const { error: uploadError } = await supabase.storage
           .from("avatars")
-          .upload(filePath, selectedFile, {
+          .upload(filePath, jpeg, {
             upsert: true,
-            contentType: selectedFile.type,
+            contentType: "image/jpeg",
           });
 
         if (uploadError) {
@@ -293,6 +294,13 @@ export function UserMenu({ user, mode }: UserMenuProps) {
           text: body?.error?.message ?? "Não foi possível atualizar o perfil.",
         });
         return;
+      }
+
+      if (selectedFile) {
+        // Limpa formatos antigos sem bloquear; o storage devolve erro em vez de lançar.
+        void createClient()
+          .storage.from("avatars")
+          .remove([`${profile.id}/avatar.png`, `${profile.id}/avatar.webp`]);
       }
 
       setProfile((prev) => ({
@@ -509,7 +517,7 @@ export function UserMenu({ user, mode }: UserMenuProps) {
                     </button>
                   ) : null}
                   <p className="w-full text-xs text-vitta-ink/55">
-                    JPG, PNG ou WebP até 2 MB
+                    JPG, PNG ou WebP até 15 MB
                   </p>
                 </div>
               </div>
