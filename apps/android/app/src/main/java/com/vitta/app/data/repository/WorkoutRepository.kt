@@ -9,7 +9,9 @@ import com.vitta.app.data.local.SyncStatus
 import com.vitta.app.data.local.WorkoutDao
 import com.vitta.app.data.remote.ApiResponse
 import com.vitta.app.data.remote.NetworkClientFactory
+import com.vitta.app.data.remote.ProfileDto
 import com.vitta.app.data.remote.RedeemInviteRequest
+import com.vitta.app.data.remote.RemoteSessionDto
 import com.vitta.app.data.remote.SignInRequest
 import com.vitta.app.data.remote.SignUpMetadata
 import com.vitta.app.data.remote.SignUpRequest
@@ -19,6 +21,7 @@ import com.vitta.app.data.remote.SyncSessionPayload
 import com.vitta.app.data.remote.SyncSessionsRequest
 import com.vitta.app.data.remote.SyncSetPayload
 import com.vitta.app.data.remote.TokenStorage
+import com.vitta.app.data.remote.UpdateProfileRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
 import kotlinx.coroutines.flow.Flow
@@ -77,6 +80,10 @@ class WorkoutRepository(
     fun currentUserName(): String? = tokenStorage.getUserName()
 
     fun currentUserEmail(): String? = tokenStorage.getUserEmail()
+
+    fun currentUserHandle(): String? = tokenStorage.getUserHandle()
+
+    fun currentUserAvatarUrl(): String? = tokenStorage.getUserAvatarUrl()
 
     fun currentUserRole(): String = tokenStorage.getUserRole() ?: "student"
 
@@ -154,17 +161,50 @@ class WorkoutRepository(
             if (res.isSuccessful) {
                 val profile = res.body()?.data?.profile
                 if (profile != null) {
-                    if (profile.fullName.isNotBlank()) {
-                        tokenStorage.saveUserName(profile.fullName)
-                    }
+                    storeProfile(profile)
                     if (profile.role == "coach" || profile.role == "student") {
-                        tokenStorage.saveUserRole(profile.role)
                         return profile.role
                     }
                 }
             }
         }
         return currentUserRole()
+    }
+
+    suspend fun updateProfile(
+        fullName: String? = null,
+        handle: String? = null,
+        avatarUrl: String? = null
+    ): Result<ProfileDto> = runCatching {
+        val cleanName = fullName?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanHandle = handle?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() }
+        val request = UpdateProfileRequest(
+            fullName = cleanName,
+            handle = if (handle != null) cleanHandle else null,
+            avatarUrl = avatarUrl
+        )
+        val res = vittaApi.updateMe(request)
+        if (!res.isSuccessful) {
+            error(parseVittaError(res, "Não foi possível atualizar o perfil."))
+        }
+        val body = res.body()
+        val profile = body?.data?.profile
+        if (body == null || !body.ok || profile == null) {
+            error(body?.error?.message ?: "Não foi possível atualizar o perfil.")
+        }
+        storeProfile(profile)
+        profile
+    }
+
+    private fun storeProfile(profile: ProfileDto) {
+        if (profile.fullName.isNotBlank()) {
+            tokenStorage.saveUserName(profile.fullName)
+        }
+        tokenStorage.saveUserHandle(profile.handle)
+        tokenStorage.saveUserAvatarUrl(profile.avatarUrl)
+        if (profile.role == "coach" || profile.role == "student") {
+            tokenStorage.saveUserRole(profile.role)
+        }
     }
 
     suspend fun refreshWorkouts(): Result<List<CachedWorkoutEntity>> = runCatching {
@@ -178,7 +218,58 @@ class WorkoutRepository(
         }
         val (workouts, exercises) = mapWorkoutsToEntities(payload.data.workouts)
         workoutDao.replaceAll(workouts, exercises)
+        runCatching { pullRemoteSessions() }
         workouts
+    }
+
+    suspend fun pullRemoteSessions(limit: Int = 50): Int {
+        val response = vittaApi.getSessions(limit = limit, includeSets = true)
+        if (!response.isSuccessful) return 0
+        val payload = response.body() ?: return 0
+        if (!payload.ok || payload.data == null) return 0
+        return mergeRemoteSessions(payload.data.sessions)
+    }
+
+    private suspend fun mergeRemoteSessions(remoteSessions: List<RemoteSessionDto>): Int {
+        var imported = 0
+        remoteSessions.forEach { remote ->
+            if (remote.completedAt.isNullOrBlank()) return@forEach
+            val existing = sessionDao.getSessionById(remote.id)
+            if (existing != null &&
+                (existing.syncStatus == SyncStatus.IN_PROGRESS || existing.syncStatus == SyncStatus.PENDING)
+            ) {
+                return@forEach
+            }
+            val sessionEntity = LocalSessionEntity(
+                id = remote.id,
+                workoutId = remote.workoutId,
+                title = remote.title,
+                startedAt = remote.startedAt,
+                completedAt = remote.completedAt,
+                notes = remote.notes,
+                painFlag = remote.painFlag,
+                painNote = remote.painNote,
+                syncStatus = SyncStatus.SYNCED
+            )
+            sessionDao.upsertSession(sessionEntity)
+            remote.sets.forEach { set ->
+                sessionDao.upsertSet(
+                    LocalSetEntity(
+                        id = set.id,
+                        sessionId = remote.id,
+                        exerciseId = set.exerciseId,
+                        setNumber = set.setNumber,
+                        loadKg = set.loadKg,
+                        reps = set.reps,
+                        rpe = set.rpe,
+                        notes = set.notes,
+                        performedAt = set.performedAt
+                    )
+                )
+            }
+            imported++
+        }
+        return imported
     }
 
     suspend fun redeemInvite(code: String): Result<Unit> = runCatching {

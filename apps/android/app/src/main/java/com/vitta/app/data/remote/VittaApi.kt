@@ -3,12 +3,18 @@ package com.vitta.app.data.remote
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Query
 
 interface VittaApi {
     @GET("api/v1/me")
     suspend fun getMe(): Response<ApiResponse<MeData>>
+
+    @PATCH("api/v1/me")
+    suspend fun updateMe(
+        @Body request: UpdateProfileRequest
+    ): Response<ApiResponse<UpdateProfileData>>
 
     @GET("api/v1/workouts")
     suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>>
@@ -46,6 +52,12 @@ interface VittaApi {
         @Query("student_id") studentId: String,
         @Query("weeks") weeks: Int = 8
     ): Response<ApiResponse<ProgressData>>
+
+    @GET("api/v1/sessions")
+    suspend fun getSessions(
+        @Query("limit") limit: Int = 50,
+        @Query("include_sets") includeSets: Boolean = true
+    ): Response<ApiResponse<SessionsData>>
 
     @POST("api/v1/sessions/sync")
     suspend fun syncSessions(

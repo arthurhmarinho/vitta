@@ -16,11 +16,15 @@ import com.vitta.app.data.remote.ExercisesData
 import com.vitta.app.data.remote.InviteData
 import com.vitta.app.data.remote.InvitesData
 import com.vitta.app.data.remote.MeData
+import com.vitta.app.data.remote.ProfileDto
 import com.vitta.app.data.remote.ProfileSummaryDto
 import com.vitta.app.data.remote.ProgressData
 import com.vitta.app.data.remote.RedeemInviteData
 import com.vitta.app.data.remote.RedeemInviteRequest
 import com.vitta.app.data.remote.RefreshTokenRequest
+import com.vitta.app.data.remote.RemoteSessionDto
+import com.vitta.app.data.remote.RemoteSessionSetDto
+import com.vitta.app.data.remote.SessionsData
 import com.vitta.app.data.remote.SignInRequest
 import com.vitta.app.data.remote.SignUpRequest
 import com.vitta.app.data.remote.SingleWorkoutData
@@ -29,6 +33,8 @@ import com.vitta.app.data.remote.SupabaseAuthApi
 import com.vitta.app.data.remote.SyncSessionsData
 import com.vitta.app.data.remote.SyncSessionsRequest
 import com.vitta.app.data.remote.TokenStorage
+import com.vitta.app.data.remote.UpdateProfileData
+import com.vitta.app.data.remote.UpdateProfileRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
 import com.vitta.app.data.remote.WorkoutExerciseDto
@@ -186,6 +192,139 @@ class WorkoutRepositoryTest {
         assertEquals(SyncStatus.PENDING, sessionDao.getSessionById(session.id)?.syncStatus)
     }
 
+    @Test
+    fun `pullRemoteSessions imports completed sessions and preserves PENDING and IN_PROGRESS`() = runTest {
+        val workoutDao = FakeWorkoutDao()
+        val sessionDao = FakeSessionDao()
+
+        // Seed local PENDING and IN_PROGRESS sessions that must not be overwritten
+        sessionDao.upsertSession(
+            LocalSessionEntity(
+                id = "sess-pending",
+                workoutId = "w-1",
+                title = "Local Pending",
+                startedAt = "2026-12-20T10:00:00Z",
+                completedAt = "2026-12-20T11:00:00Z",
+                notes = "offline",
+                painFlag = false,
+                painNote = null,
+                syncStatus = SyncStatus.PENDING
+            )
+        )
+        sessionDao.upsertSession(
+            LocalSessionEntity(
+                id = "sess-active",
+                workoutId = "w-1",
+                title = "Local Active",
+                startedAt = "2026-12-21T10:00:00Z",
+                completedAt = null,
+                notes = null,
+                painFlag = false,
+                painNote = null,
+                syncStatus = SyncStatus.IN_PROGRESS
+            )
+        )
+
+        val remoteSessions = listOf(
+            RemoteSessionDto(
+                id = "sess-pending",
+                workoutId = "w-1",
+                title = "Remote Overwrite Attempt",
+                startedAt = "2026-12-20T10:00:00Z",
+                completedAt = "2026-12-20T11:00:00Z"
+            ),
+            RemoteSessionDto(
+                id = "sess-active",
+                workoutId = "w-1",
+                title = "Remote Active Attempt",
+                startedAt = "2026-12-21T10:00:00Z",
+                completedAt = "2026-12-21T11:00:00Z"
+            ),
+            RemoteSessionDto(
+                id = "sess-remote-open",
+                workoutId = "w-1",
+                title = "Unfinished Remote",
+                startedAt = "2026-12-19T10:00:00Z",
+                completedAt = null
+            ),
+            RemoteSessionDto(
+                id = "sess-cloud-1",
+                workoutId = "w-1",
+                title = "Inferiores Cloud",
+                startedAt = "2026-12-18T10:00:00Z",
+                completedAt = "2026-12-18T11:00:00Z",
+                sets = listOf(
+                    RemoteSessionSetDto(
+                        id = "set-1",
+                        sessionId = "sess-cloud-1",
+                        exerciseId = "ex-1",
+                        setNumber = 1,
+                        loadKg = 82.5,
+                        reps = 8,
+                        rpe = 8,
+                        performedAt = "2026-12-18T10:15:00Z"
+                    )
+                )
+            )
+        )
+
+        val api = FakeVittaApi(
+            sessionsHandler = {
+                Response.success(ApiResponse(ok = true, data = SessionsData(remoteSessions)))
+            }
+        )
+        val repo = createRepository(workoutDao, sessionDao, api)
+        val imported = repo.pullRemoteSessions()
+
+        assertEquals(1, imported)
+        assertEquals("Local Pending", sessionDao.getSessionById("sess-pending")?.title)
+        assertEquals(SyncStatus.PENDING, sessionDao.getSessionById("sess-pending")?.syncStatus)
+        assertEquals("Local Active", sessionDao.getSessionById("sess-active")?.title)
+        assertEquals(SyncStatus.IN_PROGRESS, sessionDao.getSessionById("sess-active")?.syncStatus)
+        assertEquals(null, sessionDao.getSessionById("sess-remote-open"))
+        assertEquals(SyncStatus.SYNCED, sessionDao.getSessionById("sess-cloud-1")?.syncStatus)
+        assertEquals(1, sessionDao.getSetsForSession("sess-cloud-1").size)
+        assertEquals(82.5, sessionDao.getSetsForSession("sess-cloud-1").first().loadKg, 0.001)
+    }
+
+    @Test
+    fun `updateProfile persists name handle and avatar url in token storage`() = runTest {
+        val workoutDao = FakeWorkoutDao()
+        val sessionDao = FakeSessionDao()
+        val tokenStorage = FakeTokenStorage()
+        val api = FakeVittaApi(
+            updateMeHandler = { req ->
+                Response.success(
+                    ApiResponse(
+                        ok = true,
+                        data = UpdateProfileData(
+                            profile = ProfileDto(
+                                id = "user-1",
+                                role = "student",
+                                fullName = req.fullName ?: "Arthur Marinho",
+                                handle = req.handle ?: "arthur",
+                                avatarUrl = req.avatarUrl ?: "https://example.com/avatar.jpg"
+                            )
+                        )
+                    )
+                )
+            }
+        )
+        val repo = WorkoutRepository(
+            workoutDao = workoutDao,
+            sessionDao = sessionDao,
+            authApi = FakeAuthApi(),
+            vittaApi = api,
+            tokenStorage = tokenStorage
+        )
+
+        val result = repo.updateProfile(fullName = "Arthur Marinho", handle = "@arthur")
+        assertTrue(result.isSuccess)
+        assertEquals("Arthur Marinho", repo.currentUserName())
+        assertEquals("arthur", repo.currentUserHandle())
+        assertEquals("https://example.com/avatar.jpg", repo.currentUserAvatarUrl())
+    }
+
     private fun createRepository(
         workoutDao: WorkoutDao,
         sessionDao: SessionDao,
@@ -207,6 +346,8 @@ private class FakeTokenStorage : TokenStorage {
     private var userId: String? = "user-1"
     private var email: String? = "aluno@vitta.app"
     private var name: String? = "Aluno"
+    private var handle: String? = null
+    private var avatarUrl: String? = null
     private var role: String? = "student"
 
     override fun getAccessToken() = access
@@ -214,6 +355,8 @@ private class FakeTokenStorage : TokenStorage {
     override fun getUserId() = userId
     override fun getUserEmail() = email
     override fun getUserName() = name
+    override fun getUserHandle() = handle
+    override fun getUserAvatarUrl() = avatarUrl
     override fun getUserRole() = role
     override fun saveSession(
         accessToken: String,
@@ -233,12 +376,20 @@ private class FakeTokenStorage : TokenStorage {
     override fun saveUserName(fullName: String) {
         name = fullName
     }
+    override fun saveUserHandle(handle: String?) {
+        this.handle = handle
+    }
+    override fun saveUserAvatarUrl(avatarUrl: String?) {
+        this.avatarUrl = avatarUrl
+    }
     override fun saveUserRole(role: String) {
         this.role = role
     }
     override fun clear() {
         access = null
         refresh = null
+        handle = null
+        avatarUrl = null
         role = null
     }
 }
@@ -259,9 +410,17 @@ private class FakeAuthApi : SupabaseAuthApi {
 private class FakeVittaApi(
     private val syncHandler: (SyncSessionsRequest) -> Response<ApiResponse<SyncSessionsData>> = {
         Response.success(ApiResponse(ok = true, data = SyncSessionsData()))
+    },
+    private val sessionsHandler: () -> Response<ApiResponse<SessionsData>> = {
+        Response.success(ApiResponse(ok = true, data = SessionsData()))
+    },
+    private val updateMeHandler: (UpdateProfileRequest) -> Response<ApiResponse<UpdateProfileData>> = {
+        throw NotImplementedError()
     }
 ) : VittaApi {
     override suspend fun getMe(): Response<ApiResponse<MeData>> = throw NotImplementedError()
+    override suspend fun updateMe(request: UpdateProfileRequest): Response<ApiResponse<UpdateProfileData>> =
+        updateMeHandler(request)
     override suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>> =
         Response.success(ApiResponse(ok = true, data = WorkoutsData()))
     override suspend fun createWorkout(request: CreateWorkoutRequest): Response<ApiResponse<SingleWorkoutData>> =
@@ -278,6 +437,8 @@ private class FakeVittaApi(
         throw NotImplementedError()
     override suspend fun getProgress(studentId: String, weeks: Int): Response<ApiResponse<ProgressData>> =
         throw NotImplementedError()
+    override suspend fun getSessions(limit: Int, includeSets: Boolean): Response<ApiResponse<SessionsData>> =
+        sessionsHandler()
     override suspend fun syncSessions(request: SyncSessionsRequest): Response<ApiResponse<SyncSessionsData>> =
         syncHandler(request)
 }

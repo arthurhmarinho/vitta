@@ -1,5 +1,6 @@
 package com.vitta.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -51,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,7 @@ fun CoachWorkoutBuilderScreen(
     onSaved: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
 
     var students by remember { mutableStateOf<List<StudentRosterDto>>(emptyList()) }
     var selectedStudentId by remember { mutableStateOf(initialStudentId) }
@@ -112,7 +115,7 @@ fun CoachWorkoutBuilderScreen(
         "Novo treino"
     }
     val ctaLabel = if (selectedName != null) {
-        "Enviar para $selectedName →"
+        "Enviar para $selectedName"
     } else {
         "Salvar template"
     }
@@ -120,7 +123,7 @@ fun CoachWorkoutBuilderScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(VittaColors.Paper)
+            .background(colorScheme.background)
             .statusBarsPadding()
     ) {
         Row(
@@ -129,24 +132,24 @@ fun CoachWorkoutBuilderScreen(
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar",
-                    tint = VittaColors.Ink
+                    tint = colorScheme.onBackground
                 )
             }
             Column {
                 Text(
                     text = headerTitle,
                     style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
+                    color = colorScheme.onBackground
                 )
                 if (selectedName != null) {
                     Text(
                         text = "para $selectedName",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VittaColors.Blue
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.secondary
                     )
                 }
             }
@@ -161,8 +164,8 @@ fun CoachWorkoutBuilderScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Destinatário",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VittaColors.MutedText
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier
@@ -197,10 +200,10 @@ fun CoachWorkoutBuilderScreen(
                             title = it
                             errorMessage = null
                         },
-                        label = { Text("Título (ex.: Inferiores A)") },
+                        placeholder = { Text("Título (ex.: Inferiores A)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = builderFieldColors()
                     )
                     OutlinedTextField(
@@ -208,11 +211,11 @@ fun CoachWorkoutBuilderScreen(
                         onValueChange = { input ->
                             estimatedMinutesText = input.filter { it.isDigit() }.take(3)
                         },
-                        label = { Text("Min") },
+                        placeholder = { Text("Min") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = builderFieldColors()
                     )
                 }
@@ -221,8 +224,8 @@ fun CoachWorkoutBuilderScreen(
             item {
                 Text(
                     text = "Exercícios (${draftExercises.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = VittaColors.Ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colorScheme.onBackground,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -265,10 +268,12 @@ fun CoachWorkoutBuilderScreen(
 
             item {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = VittaColors.SurfaceCard,
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             showExercisePicker = true
                             loadExercises(searchQuery)
@@ -282,13 +287,13 @@ fun CoachWorkoutBuilderScreen(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            tint = VittaColors.Ink
+                            tint = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Adicionar exercício",
                             style = MaterialTheme.typography.titleMedium,
-                            color = VittaColors.Ink
+                            color = colorScheme.onSurface
                         )
                     }
                 }
@@ -296,15 +301,16 @@ fun CoachWorkoutBuilderScreen(
 
             item {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = VittaColors.Volt,
+                    shape = RoundedCornerShape(16.dp),
+                    color = colorScheme.secondary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, colorScheme.secondary.copy(alpha = 0.22f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
                             text = "Recado do coach",
                             style = MaterialTheme.typography.labelMedium,
-                            color = VittaColors.Ink
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedTextField(
@@ -314,11 +320,7 @@ fun CoachWorkoutBuilderScreen(
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = VittaColors.Ink,
-                                unfocusedBorderColor = VittaColors.Ink.copy(alpha = 0.25f),
-                                cursorColor = VittaColors.Ink
-                            )
+                            colors = builderFieldColors()
                         )
                     }
                 }
@@ -328,8 +330,8 @@ fun CoachWorkoutBuilderScreen(
                 item {
                     Text(
                         text = errorMessage.orEmpty(),
-                        color = VittaColors.Error,
-                        style = MaterialTheme.typography.bodyMedium
+                        color = colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -373,21 +375,21 @@ fun CoachWorkoutBuilderScreen(
                     enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VittaColors.Blue,
-                        contentColor = VittaColors.Paper
+                        containerColor = colorScheme.secondary,
+                        contentColor = VittaColors.OnBrandLight
                     )
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = VittaColors.Paper
+                            color = VittaColors.OnBrandLight
                         )
                     } else {
-                        Text(ctaLabel, fontWeight = FontWeight.Bold)
+                        Text(ctaLabel, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -399,7 +401,7 @@ fun CoachWorkoutBuilderScreen(
         ModalBottomSheet(
             onDismissRequest = { showExercisePicker = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = VittaColors.Paper
+            containerColor = colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -411,7 +413,7 @@ fun CoachWorkoutBuilderScreen(
                 Text(
                     text = "Biblioteca de exercícios",
                     style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
+                    color = colorScheme.onSurface
                 )
                 OutlinedTextField(
                     value = searchQuery,
@@ -423,7 +425,7 @@ fun CoachWorkoutBuilderScreen(
                     placeholder = { Text("Buscar exercício...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = builderFieldColors()
                 )
 
@@ -434,7 +436,7 @@ fun CoachWorkoutBuilderScreen(
                             .padding(vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = VittaColors.Ink)
+                        CircularProgressIndicator(color = colorScheme.secondary)
                     }
                 } else {
                     LazyColumn(
@@ -445,10 +447,12 @@ fun CoachWorkoutBuilderScreen(
                     ) {
                         items(catalogExercises, key = { it.id }) { exercise ->
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = VittaColors.SurfaceCard,
+                                shape = RoundedCornerShape(12.dp),
+                                color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = BorderStroke(1.dp, colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         draftExercises = draftExercises + BuilderExerciseDraft(
                                             exerciseId = exercise.id,
@@ -473,19 +477,19 @@ fun CoachWorkoutBuilderScreen(
                                         Text(
                                             text = exercise.name,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = VittaColors.Ink
+                                            color = colorScheme.onSurface
                                         )
                                         Text(
                                             text = exercise.muscleGroup +
                                                 (exercise.equipment?.let { " · $it" } ?: ""),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = VittaColors.MutedText
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Icon(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = "Adicionar",
-                                        tint = VittaColors.Blue
+                                        tint = colorScheme.secondary
                                     )
                                 }
                             }
@@ -503,15 +507,21 @@ private fun RecipientChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) VittaColors.Blue else VittaColors.SurfaceCard,
-        modifier = Modifier.clickable(onClick = onClick)
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) colorScheme.secondary else colorScheme.surface,
+        border = BorderStroke(1.dp, if (selected) colorScheme.secondary else colorScheme.outline),
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
     ) {
         Text(
             text = label,
-            color = if (selected) VittaColors.Paper else VittaColors.Ink,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = if (selected) VittaColors.OnBrandLight else colorScheme.onSurface,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            ),
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
         )
     }
@@ -527,6 +537,7 @@ private fun DraftExerciseCard(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var setsText by remember(draft.draftId) { mutableStateOf(draft.targetSets.toString()) }
     var repsText by remember(draft.draftId) { mutableStateOf(draft.targetReps.toString()) }
     var loadText by remember(draft.draftId) {
@@ -538,7 +549,8 @@ private fun DraftExerciseCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = VittaColors.SurfaceCard,
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -549,41 +561,32 @@ private fun DraftExerciseCard(
             ) {
                 Text(
                     text = draft.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = VittaColors.Ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Row {
-                    IconButton(
-                        onClick = onMoveUp,
-                        enabled = index > 0,
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = onMoveUp, enabled = index > 0, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Default.ArrowUpward,
                             contentDescription = "Subir",
+                            tint = colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onMoveDown,
-                        enabled = index < total - 1,
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = onMoveDown, enabled = index < total - 1, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Default.ArrowDownward,
                             contentDescription = "Descer",
+                            tint = colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onRemove,
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Remover",
-                            tint = VittaColors.Error,
+                            tint = colorScheme.error,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -606,7 +609,7 @@ private fun DraftExerciseCard(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = builderFieldColors()
                 )
                 OutlinedTextField(
@@ -619,7 +622,7 @@ private fun DraftExerciseCard(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = builderFieldColors()
                 )
                 OutlinedTextField(
@@ -633,7 +636,7 @@ private fun DraftExerciseCard(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = builderFieldColors()
                 )
                 OutlinedTextField(
@@ -646,7 +649,7 @@ private fun DraftExerciseCard(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = builderFieldColors()
                 )
             }
@@ -656,8 +659,10 @@ private fun DraftExerciseCard(
 
 @Composable
 private fun builderFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = VittaColors.Ink,
-    unfocusedBorderColor = VittaColors.MonoMuted,
-    focusedLabelColor = VittaColors.Ink,
-    cursorColor = VittaColors.Blue
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+    focusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+    cursorColor = MaterialTheme.colorScheme.secondary
 )

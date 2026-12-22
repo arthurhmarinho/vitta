@@ -1,28 +1,37 @@
 package com.vitta.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.vitta.app.data.local.UserPreferencesStorage
+import com.vitta.app.data.remote.SupabaseStorageUploader
 import com.vitta.app.data.repository.CoachRepository
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.ui.screens.CoachRosterScreen
@@ -30,12 +39,12 @@ import com.vitta.app.ui.screens.CoachStudentDetailScreen
 import com.vitta.app.ui.screens.CoachWorkoutBuilderScreen
 import com.vitta.app.ui.screens.ExerciseNotebookScreen
 import com.vitta.app.ui.screens.LoginScreen
+import com.vitta.app.ui.screens.ProfileScreen
 import com.vitta.app.ui.screens.SignupScreen
 import com.vitta.app.ui.screens.StudentProgressScreen
 import com.vitta.app.ui.screens.TodayWorkoutScreen
 import com.vitta.app.ui.screens.WorkoutCompleteScreen
 import com.vitta.app.ui.screens.WorkoutExecutionScreen
-import com.vitta.app.ui.theme.VittaColors
 
 object VittaRoutes {
     const val LOGIN = "login"
@@ -45,6 +54,7 @@ object VittaRoutes {
     const val HOME = "home"
     const val NOTEBOOK = "notebook"
     const val PROGRESS = "progress"
+    const val PROFILE = "profile"
     const val EXECUTE = "execute/{sessionId}"
     const val COMPLETE = "complete/{sessionId}"
 
@@ -69,22 +79,30 @@ private data class BottomTab(
 )
 
 private val studentTabs = listOf(
-    BottomTab(VittaRoutes.HOME, VittaRoutes.HOME, "Hoje", Icons.Default.FitnessCenter),
-    BottomTab(VittaRoutes.NOTEBOOK, VittaRoutes.NOTEBOOK, "Caderno", Icons.Default.Book),
-    BottomTab(VittaRoutes.PROGRESS, VittaRoutes.PROGRESS, "Progresso", Icons.Default.BarChart)
+    BottomTab(VittaRoutes.HOME, VittaRoutes.HOME, "Hoje", Icons.Outlined.FitnessCenter),
+    BottomTab(VittaRoutes.NOTEBOOK, VittaRoutes.NOTEBOOK, "Caderno", Icons.Outlined.Book),
+    BottomTab(VittaRoutes.PROGRESS, VittaRoutes.PROGRESS, "Progresso", Icons.Outlined.BarChart),
+    BottomTab(VittaRoutes.PROFILE, VittaRoutes.PROFILE, "Perfil", Icons.Outlined.PersonOutline)
 )
 
 private val coachTabs = listOf(
-    BottomTab(VittaRoutes.COACH_ROSTER, VittaRoutes.COACH_ROSTER, "Turma", Icons.Default.Groups),
-    BottomTab(VittaRoutes.coachBuilder(), VittaRoutes.COACH_BUILDER, "Novo treino", Icons.Default.AddCircleOutline)
+    BottomTab(VittaRoutes.COACH_ROSTER, VittaRoutes.COACH_ROSTER, "Turma", Icons.Outlined.Groups),
+    BottomTab(VittaRoutes.coachBuilder(), VittaRoutes.COACH_BUILDER, "Novo treino", Icons.Outlined.AddCircleOutline),
+    BottomTab(VittaRoutes.PROFILE, VittaRoutes.PROFILE, "Perfil", Icons.Outlined.PersonOutline)
 )
 
 @Composable
 fun VittaApp(
     repository: WorkoutRepository,
-    coachRepository: CoachRepository
+    coachRepository: CoachRepository,
+    preferencesStorage: UserPreferencesStorage,
+    avatarUploader: SupabaseStorageUploader,
+    isDarkTheme: Boolean
 ) {
     val navController = rememberNavController()
+    val preferences by preferencesStorage.preferences.collectAsState()
+    val colorScheme = MaterialTheme.colorScheme
+
     val startDestination = when {
         !repository.isLoggedIn() -> VittaRoutes.LOGIN
         repository.isCoach() -> VittaRoutes.COACH_ROSTER
@@ -93,19 +111,23 @@ fun VittaApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val isStudentTab = currentRoute in setOf(
+    val isCoachUser = repository.isCoach()
+    val isStudentTab = !isCoachUser && currentRoute in setOf(
         VittaRoutes.HOME,
         VittaRoutes.NOTEBOOK,
-        VittaRoutes.PROGRESS
+        VittaRoutes.PROGRESS,
+        VittaRoutes.PROFILE
     )
-    val isCoachTab = currentRoute in setOf(
+    val isCoachTab = isCoachUser && currentRoute in setOf(
         VittaRoutes.COACH_ROSTER,
         VittaRoutes.COACH_BUILDER,
-        VittaRoutes.COACH_BUILDER_BASE
+        VittaRoutes.COACH_BUILDER_BASE,
+        VittaRoutes.PROFILE
     )
     val showBottomBar = isStudentTab || isCoachTab
-    val activeTabs = if (isCoachTab) coachTabs else studentTabs
-    val activePopUpRoot = if (isCoachTab) VittaRoutes.COACH_ROSTER else VittaRoutes.HOME
+    val activeTabs = if (isCoachUser) coachTabs else studentTabs
+    val activePopUpRoot = if (isCoachUser) VittaRoutes.COACH_ROSTER else VittaRoutes.HOME
+    val activeAccent = if (isCoachUser) colorScheme.secondary else colorScheme.primary
 
     val onAuthSuccess: () -> Unit = {
         val target = if (repository.isCoach()) VittaRoutes.COACH_ROSTER else VittaRoutes.HOME
@@ -114,35 +136,63 @@ fun VittaApp(
         }
     }
 
+    val onNavigateToProfile: () -> Unit = {
+        if (currentRoute != VittaRoutes.PROFILE) {
+            navController.navigate(VittaRoutes.PROFILE) {
+                popUpTo(activePopUpRoot) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     Scaffold(
-        containerColor = VittaColors.Paper,
+        containerColor = colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(containerColor = VittaColors.SurfaceCard) {
-                    activeTabs.forEach { tab ->
-                        val selected = currentRoute == tab.baseRoute ||
-                            (tab.baseRoute == VittaRoutes.COACH_BUILDER && currentRoute == VittaRoutes.COACH_BUILDER_BASE)
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(activePopUpRoot) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                Column {
+                    HorizontalDivider(color = colorScheme.outline, thickness = 1.dp)
+                    NavigationBar(
+                        containerColor = colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        activeTabs.forEach { tab ->
+                            val selected = currentRoute == tab.baseRoute ||
+                                (tab.baseRoute == VittaRoutes.COACH_BUILDER && currentRoute == VittaRoutes.COACH_BUILDER_BASE)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (!selected) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(activePopUpRoot) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
                                     }
-                                }
-                            },
-                            icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = if (isCoachTab) VittaColors.Paper else VittaColors.Ink,
-                                selectedTextColor = VittaColors.Ink,
-                                indicatorColor = if (isCoachTab) VittaColors.Blue else VittaColors.Volt,
-                                unselectedIconColor = VittaColors.MutedText,
-                                unselectedTextColor = VittaColors.MutedText
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = activeAccent,
+                                    selectedTextColor = colorScheme.onSurface,
+                                    indicatorColor = colorScheme.surfaceVariant,
+                                    unselectedIconColor = colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = colorScheme.onSurfaceVariant
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -176,21 +226,46 @@ fun VittaApp(
             composable(VittaRoutes.HOME) {
                 TodayWorkoutScreen(
                     repository = repository,
+                    weightUnit = preferences.weightUnit,
+                    weeklyGoal = preferences.weeklyGoal,
                     onStartSession = { sessionId ->
                         navController.navigate(VittaRoutes.execute(sessionId))
                     },
+                    onOpenProfile = onNavigateToProfile
+                )
+            }
+            composable(VittaRoutes.NOTEBOOK) {
+                ExerciseNotebookScreen(
+                    repository = repository,
+                    weightUnit = preferences.weightUnit
+                )
+            }
+            composable(VittaRoutes.PROGRESS) {
+                StudentProgressScreen(
+                    repository = repository,
+                    weightUnit = preferences.weightUnit,
+                    weeklyGoal = preferences.weeklyGoal,
+                    isDarkTheme = isDarkTheme,
+                    onGoToToday = {
+                        navController.navigate(VittaRoutes.HOME) {
+                            popUpTo(VittaRoutes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+            composable(VittaRoutes.PROFILE) {
+                ProfileScreen(
+                    repository = repository,
+                    preferencesStorage = preferencesStorage,
+                    avatarUploader = avatarUploader,
                     onLogout = {
                         navController.navigate(VittaRoutes.LOGIN) {
                             popUpTo(0) { inclusive = true }
                         }
                     }
                 )
-            }
-            composable(VittaRoutes.NOTEBOOK) {
-                ExerciseNotebookScreen(repository = repository)
-            }
-            composable(VittaRoutes.PROGRESS) {
-                StudentProgressScreen(repository = repository)
             }
             composable(
                 route = VittaRoutes.EXECUTE,
@@ -200,6 +275,7 @@ fun VittaApp(
                 WorkoutExecutionScreen(
                     repository = repository,
                     sessionId = sessionId,
+                    weightUnit = preferences.weightUnit,
                     onBack = { navController.popBackStack() },
                     onCompleted = { completedSessionId ->
                         navController.navigate(VittaRoutes.complete(completedSessionId)) {
@@ -235,11 +311,7 @@ fun VittaApp(
                     onOpenBuilder = { studentId ->
                         navController.navigate(VittaRoutes.coachBuilder(studentId))
                     },
-                    onLogout = {
-                        navController.navigate(VittaRoutes.LOGIN) {
-                            popUpTo(0) { inclusive = true }
-                        }
-                    }
+                    onOpenProfile = onNavigateToProfile
                 )
             }
             composable(
@@ -250,6 +322,8 @@ fun VittaApp(
                 CoachStudentDetailScreen(
                     coachRepository = coachRepository,
                     studentId = studentId,
+                    weightUnit = preferences.weightUnit,
+                    isDarkTheme = isDarkTheme,
                     onBack = { navController.popBackStack() },
                     onBuildWorkout = { id ->
                         navController.navigate(VittaRoutes.coachBuilder(id))

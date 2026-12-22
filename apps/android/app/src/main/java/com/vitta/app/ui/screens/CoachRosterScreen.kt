@@ -1,5 +1,6 @@
 package com.vitta.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,11 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +58,7 @@ import com.vitta.app.data.remote.CoachInviteDto
 import com.vitta.app.data.remote.StudentRosterDto
 import com.vitta.app.data.repository.CoachRepository
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.UserAvatar
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.CoachRosterFormatter
 import kotlinx.coroutines.launch
@@ -70,10 +71,11 @@ fun CoachRosterScreen(
     coachRepository: CoachRepository,
     onOpenStudent: (String) -> Unit,
     onOpenBuilder: (String?) -> Unit,
-    onLogout: () -> Unit
+    onOpenProfile: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
+    val colorScheme = MaterialTheme.colorScheme
 
     var students by remember { mutableStateOf<List<StudentRosterDto>>(emptyList()) }
     var invites by remember { mutableStateOf<List<CoachInviteDto>>(emptyList()) }
@@ -114,13 +116,13 @@ fun CoachRosterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(VittaColors.Paper)
+            .background(colorScheme.background)
             .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -128,24 +130,24 @@ fun CoachRosterScreen(
                 Image(
                     painter = painterResource(id = R.drawable.ic_vitta_logo),
                     contentDescription = "Vitta",
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(28.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "vitta",
                     style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
+                    color = colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = VittaColors.Blue
+                    shape = RoundedCornerShape(6.dp),
+                    color = colorScheme.secondary.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = "coach",
-                        color = VittaColors.Paper,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        color = colorScheme.secondary,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -155,35 +157,32 @@ fun CoachRosterScreen(
                     onClick = {
                         showInviteSheet = true
                         loadInvites()
-                    }
+                    },
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PersonAdd,
+                        imageVector = Icons.Outlined.PersonAdd,
                         contentDescription = "Convidar aluno",
-                        tint = VittaColors.Ink
-                    )
-                }
-                IconButton(onClick = { loadRoster() }) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Atualizar turma",
-                        tint = VittaColors.Ink
+                        tint = colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(
-                    onClick = {
-                        scope.launch {
-                            workoutRepository.logout()
-                            onLogout()
-                        }
-                    }
+                    onClick = { loadRoster() },
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Logout,
-                        contentDescription = "Sair",
-                        tint = VittaColors.Ink
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = "Atualizar turma",
+                        tint = colorScheme.onSurfaceVariant
                     )
                 }
+                UserAvatar(
+                    name = workoutRepository.currentUserName() ?: workoutRepository.currentUserEmail(),
+                    avatarUrl = workoutRepository.currentUserAvatarUrl(),
+                    roleAccent = colorScheme.secondary,
+                    size = 34.dp,
+                    onClick = onOpenProfile
+                )
             }
         }
 
@@ -193,17 +192,17 @@ fun CoachRosterScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                Column(modifier = Modifier.padding(bottom = 4.dp)) {
                     Text(
                         text = "Sua turma",
                         style = MaterialTheme.typography.displaySmall,
-                        color = VittaColors.Ink
+                        color = colorScheme.onBackground
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "${students.size} ${if (students.size == 1) "aluno ativo" else "alunos ativos"}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VittaColors.MutedText
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -211,14 +210,15 @@ fun CoachRosterScreen(
             if (errorMessage != null) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = VittaColors.SurfaceCard,
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorScheme.error.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = errorMessage.orEmpty(),
-                            color = VittaColors.Error,
-                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(14.dp)
                         )
                     }
@@ -233,14 +233,15 @@ fun CoachRosterScreen(
                             .padding(vertical = 48.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = VittaColors.Ink)
+                        CircularProgressIndicator(color = colorScheme.secondary)
                     }
                 }
             } else if (students.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = VittaColors.SurfaceCard,
+                        shape = RoundedCornerShape(16.dp),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -249,14 +250,14 @@ fun CoachRosterScreen(
                         ) {
                             Text(
                                 text = "Nenhum aluno vinculado ainda",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = VittaColors.Ink
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Gere um código de convite e envie para o seu aluno entrar na turma.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = VittaColors.MutedText
+                                color = colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
@@ -264,15 +265,16 @@ fun CoachRosterScreen(
                                     showInviteSheet = true
                                     loadInvites()
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = VittaColors.Blue,
-                                    contentColor = VittaColors.Paper
-                                )
+                                    containerColor = colorScheme.secondary,
+                                    contentColor = VittaColors.OnBrandLight
+                                ),
+                                modifier = Modifier.height(48.dp)
                             ) {
-                                Icon(Icons.Default.PersonAdd, contentDescription = null)
+                                Icon(Icons.Outlined.PersonAdd, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Convidar aluno", fontWeight = FontWeight.Bold)
+                                Text("Convidar aluno", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -287,21 +289,21 @@ fun CoachRosterScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Button(
                     onClick = { onOpenBuilder(null) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VittaColors.Ink,
-                        contentColor = VittaColors.Paper
+                        containerColor = colorScheme.onSurface,
+                        contentColor = colorScheme.surface
                     )
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Novo treino", fontWeight = FontWeight.Bold)
+                    Text("Novo treino", fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -312,7 +314,7 @@ fun CoachRosterScreen(
         ModalBottomSheet(
             onDismissRequest = { showInviteSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = VittaColors.Paper
+            containerColor = colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -324,12 +326,12 @@ fun CoachRosterScreen(
                 Text(
                     text = "Convidar alunos",
                     style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
+                    color = colorScheme.onSurface
                 )
                 Text(
                     text = "Compartilhe um código para que o aluno vincule a conta dele à sua turma.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = VittaColors.MutedText
+                    color = colorScheme.onSurfaceVariant
                 )
 
                 Button(
@@ -353,32 +355,33 @@ fun CoachRosterScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VittaColors.Blue,
-                        contentColor = VittaColors.Paper
+                        containerColor = colorScheme.secondary,
+                        contentColor = VittaColors.OnBrandLight
                     )
                 ) {
                     if (isCreatingInvite) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = VittaColors.Paper
+                            color = VittaColors.OnBrandLight
                         )
                     } else {
-                        Text("Gerar código", fontWeight = FontWeight.Bold)
+                        Text("Gerar código", fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 if (inviteFeedback != null) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = VittaColors.Volt
+                        shape = RoundedCornerShape(10.dp),
+                        color = colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, colorScheme.outline)
                     ) {
                         Text(
                             text = inviteFeedback.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = VittaColors.Ink,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -397,25 +400,26 @@ fun CoachRosterScreen(
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = VittaColors.Ink)
+                        CircularProgressIndicator(color = colorScheme.secondary)
                     }
                 } else if (activeInvites.isEmpty()) {
                     Text(
                         text = "Nenhum código ativo no momento.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = VittaColors.MutedText
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
                     )
                 } else {
                     activeInvites.take(5).forEach { invite ->
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = VittaColors.SurfaceCard,
+                            shape = RoundedCornerShape(12.dp),
+                            color = colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -424,26 +428,27 @@ fun CoachRosterScreen(
                                         text = invite.code,
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         ),
-                                        color = VittaColors.Ink
+                                        color = colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Usos: ${invite.usesCount}/${invite.maxUses}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = VittaColors.MutedText
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(
                                     onClick = {
                                         clipboardManager.setText(AnnotatedString(invite.code))
                                         inviteFeedback = "Código ${invite.code} copiado!"
-                                    }
+                                    },
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.ContentCopy,
+                                        imageVector = Icons.Outlined.ContentCopy,
                                         contentDescription = "Copiar código",
-                                        tint = VittaColors.Ink
+                                        tint = colorScheme.onSurface
                                     )
                                 }
                             }
@@ -460,10 +465,16 @@ private fun StudentStatusCard(
     student: StudentRosterDto,
     onClick: () -> Unit
 ) {
-    val cardColor = when (student.alertStatus) {
-        "idle" -> VittaColors.Orange
-        "pain" -> VittaColors.Volt
-        else -> VittaColors.SurfaceCard
+    val colorScheme = MaterialTheme.colorScheme
+    val accentBorder = when (student.alertStatus) {
+        "idle" -> colorScheme.primary.copy(alpha = 0.55f)
+        "pain" -> colorScheme.error.copy(alpha = 0.55f)
+        else -> colorScheme.outline
+    }
+    val statusBadge = when (student.alertStatus) {
+        "idle" -> "parado" to colorScheme.primary
+        "pain" -> "dor" to colorScheme.error
+        else -> null
     }
     val subtitleText = CoachRosterFormatter.formatRelativeSession(
         lastSessionIso = student.lastSessionAt,
@@ -476,32 +487,51 @@ private fun StudentStatusCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = cardColor,
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, accentBorder),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = student.profile.fullName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = student.profile.fullName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colorScheme.onSurface
+                    )
+                    if (statusBadge != null) {
+                        val (label, badgeColor) = statusBadge
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = badgeColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = badgeColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitleText,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (student.alertStatus == "ok") FontWeight.Normal else FontWeight.SemiBold
-                    ),
-                    color = VittaColors.Ink.copy(alpha = 0.85f)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
                 )
             }
 
@@ -513,27 +543,27 @@ private fun StudentStatusCard(
                         val filled = index < doneCount
                         Box(
                             modifier = Modifier
-                                .size(width = 14.dp, height = 10.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .size(width = 12.dp, height = 8.dp)
+                                .clip(RoundedCornerShape(3.dp))
                                 .then(
                                     if (filled) {
-                                        Modifier.background(VittaColors.Ink)
+                                        Modifier.background(colorScheme.secondary)
                                     } else {
                                         Modifier.border(
-                                            width = 1.5.dp,
-                                            color = VittaColors.Ink.copy(alpha = 0.55f),
-                                            shape = RoundedCornerShape(4.dp)
+                                            width = 1.dp,
+                                            color = colorScheme.outline,
+                                            shape = RoundedCornerShape(3.dp)
                                         )
                                     }
                                 )
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Text(
-                    text = "$doneCount/$goalCount na semana",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = VittaColors.Ink.copy(alpha = 0.8f)
+                    text = "$doneCount/$goalCount sem",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant
                 )
             }
         }

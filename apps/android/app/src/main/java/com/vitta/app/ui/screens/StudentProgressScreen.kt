@@ -2,9 +2,11 @@ package com.vitta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -13,9 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,119 +29,219 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.LoadRpeLineChart
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.ConsistencyGrid
-import com.vitta.app.util.ExerciseGain
+import com.vitta.app.util.LoadRpePoint
 import com.vitta.app.util.ProgressCalculator
 import com.vitta.app.util.VittaFormatters
 
 @Composable
 fun StudentProgressScreen(
     repository: WorkoutRepository,
+    weightUnit: WeightUnit,
+    weeklyGoal: Int,
+    isDarkTheme: Boolean,
+    onGoToToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val sessions by repository.observeCompletedSessions().collectAsState(initial = emptyList())
     val sets by repository.observeCompletedSets().collectAsState(initial = emptyList())
     val cachedExercises by repository.observeAllCachedExercises().collectAsState(initial = emptyList())
 
-    val consistency = remember(sessions) {
-        ProgressCalculator.buildConsistencyGrid(sessions, weeklyGoal = 4)
+    val consistency = remember(sessions, weeklyGoal) {
+        ProgressCalculator.buildConsistencyGrid(sessions, weeklyGoal = weeklyGoal)
+    }
+    val notebooks = remember(sessions, sets, cachedExercises) {
+        ProgressCalculator.buildExerciseNotebooks(sessions, sets, cachedExercises)
     }
     val gains = remember(sessions, sets, cachedExercises) {
         ProgressCalculator.buildExerciseGains(sessions, sets, cachedExercises)
     }
-    val highlight = gains.firstOrNull()
+
+    var selectedExerciseId by remember { mutableStateOf<String?>(null) }
+    val selectedNotebook = notebooks.firstOrNull { it.exerciseId == selectedExerciseId }
+        ?: notebooks.firstOrNull()
+
+    val chartPoints = remember(selectedNotebook) {
+        selectedNotebook?.entries
+            ?.sortedBy { it.startedAt }
+            ?.map { entry ->
+                LoadRpePoint(
+                    sessionId = entry.sessionId,
+                    dateLabel = entry.dateLabel,
+                    loadKg = entry.maxLoadKg,
+                    avgRpe = entry.avgRpe
+                )
+            }
+            .orEmpty()
+    }
+
+    val positiveFg = if (isDarkTheme) VittaColors.PositiveDark else VittaColors.Positive
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(VittaColors.Paper)
+            .background(colorScheme.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Você está\nmais forte.",
+            text = "Progresso",
             style = MaterialTheme.typography.displaySmall,
-            color = VittaColors.Ink
+            color = colorScheme.onBackground
         )
-        Spacer(modifier = Modifier.height(18.dp))
 
-        if (highlight == null) {
+        if (notebooks.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = VittaColors.SurfaceCard,
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
-                Column(modifier = Modifier.padding(24.dp)) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         text = "Evolução em construção",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = VittaColors.Ink
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Registre seus treinos no app para acompanhar comparativos de carga e consistência offline.",
+                        text = "Registre seus treinos para acompanhar a curva de carga, PSE médio e consistência.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VittaColors.MutedText
+                        color = colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Button(
+                        onClick = onGoToToday,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Ir para o treino de hoje", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         } else {
-            HighlightGainCard(gain = highlight)
-            Spacer(modifier = Modifier.height(16.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 4.dp)
+            ) {
+                items(notebooks, key = { it.exerciseId }) { notebook ->
+                    val selected = notebook.exerciseId == selectedNotebook?.exerciseId
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) colorScheme.onSurface else colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) colorScheme.onSurface else colorScheme.outline
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { selectedExerciseId = notebook.exerciseId }
+                    ) {
+                        Text(
+                            text = notebook.name,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            ),
+                            color = if (selected) colorScheme.surface else colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
 
+            if (selectedNotebook != null) {
+                LoadRpeLineChart(
+                    exerciseName = selectedNotebook.name,
+                    points = chartPoints,
+                    weightUnit = weightUnit,
+                    accentColor = colorScheme.primary,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+        }
+
+        // Consistência (4 semanas) — card claro hairline
+        ConsistencyCard(consistency = consistency)
+
+        // Destaques de carga
+        if (gains.isNotEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = VittaColors.SurfaceCard,
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        text = "Destaques de carga",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                     gains.forEachIndexed { idx, gain ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = gain.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = VittaColors.Ink
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${VittaFormatters.formatLoadWithUnit(gain.firstLoadKg)} → ${VittaFormatters.formatLoadWithUnit(gain.latestLoadKg)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = VittaColors.MutedText
+                                    text = "${VittaFormatters.formatLoadValue(gain.firstLoadKg, weightUnit)} → ${
+                                        VittaFormatters.formatLoadWithUnit(gain.latestLoadKg, weightUnit)
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant
                                 )
                             }
-                            val deltaLabel = when {
-                                gain.deltaKg > 0 -> "▲ ${VittaFormatters.formatLoadWithUnit(gain.deltaKg)}"
-                                gain.deltaKg < 0 -> "▼ ${VittaFormatters.formatLoadWithUnit(-gain.deltaKg)}"
-                                else -> "0 kg"
+                            val deltaLabel = VittaFormatters.formatDeltaWithUnit(gain.deltaKg, weightUnit)
+                            val deltaColor = when {
+                                gain.deltaKg > 0.01 -> positiveFg
+                                gain.deltaKg < -0.01 -> colorScheme.error
+                                else -> colorScheme.onSurfaceVariant
                             }
                             Text(
                                 text = deltaLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = if (gain.deltaKg > 0) VittaColors.Orange else VittaColors.MutedText
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = deltaColor
                             )
                         }
                         if (idx < gains.lastIndex) {
                             HorizontalDivider(
-                                color = VittaColors.MonoMuted.copy(alpha = 0.6f),
+                                color = colorScheme.outline,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
@@ -144,137 +250,57 @@ fun StudentProgressScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        ConsistencyDarkCard(consistency = consistency)
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun HighlightGainCard(gain: ExerciseGain) {
-    val maxLoad = maxOf(gain.firstLoadKg, gain.latestLoadKg, 1.0)
-    val beforeFraction = (gain.firstLoadKg / maxLoad).toFloat().coerceIn(0.18f, 1f)
-    val nowFraction = (gain.latestLoadKg / maxLoad).toFloat().coerceIn(0.18f, 1f)
+private fun ConsistencyCard(consistency: ConsistencyGrid) {
+    val colorScheme = MaterialTheme.colorScheme
+    val weekHeaders = listOf("S", "T", "Q", "Q", "S", "S", "D")
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = VittaColors.SurfaceCard,
-        border = BorderStroke(1.dp, VittaColors.MonoMuted)
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = gain.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = VittaColors.Ink
+                    text = "Consistência (4 semanas)",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colorScheme.onSurface
                 )
-                if (gain.deltaKg > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = VittaColors.Volt
-                    ) {
-                        Text(
-                            text = "+${VittaFormatters.formatLoadWithUnit(gain.deltaKg)}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = VittaColors.Ink,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                Text(
+                    text = "${consistency.completedSessions} de ${consistency.targetSessions} treinos",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                weekHeaders.forEach { dayLabel ->
+                    Text(
+                        text = dayLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            BarComparisonRow(
-                label = "ANTES",
-                value = VittaFormatters.formatLoadWithUnit(gain.firstLoadKg),
-                fraction = beforeFraction,
-                barColor = VittaColors.MonoMuted
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            BarComparisonRow(
-                label = "AGORA",
-                value = VittaFormatters.formatLoadWithUnit(gain.latestLoadKg),
-                fraction = nowFraction,
-                barColor = VittaColors.Orange
-            )
-        }
-    }
-}
-
-@Composable
-private fun BarComparisonRow(
-    label: String,
-    value: String,
-    fraction: Float,
-    barColor: androidx.compose.ui.graphics.Color
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = VittaColors.MutedText
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = VittaColors.Ink
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(VittaColors.Paper)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(barColor)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConsistencyDarkCard(consistency: ConsistencyGrid) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = VittaColors.Ink
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Consistência",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = VittaColors.Paper
-                )
-                Text(
-                    text = "${consistency.completedSessions} de ${consistency.targetSessions} treinos em 4 sem",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = VittaColors.Volt
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             val rows = consistency.days.chunked(7)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -287,11 +313,11 @@ private fun ConsistencyDarkCard(consistency: ConsistencyGrid) {
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(5.dp))
+                                    .aspectRatio(1.35f)
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(
-                                        if (day.done) VittaColors.Volt
-                                        else VittaColors.Paper.copy(alpha = 0.14f)
+                                        if (day.done) colorScheme.primary
+                                        else colorScheme.surfaceVariant
                                     )
                             )
                         }

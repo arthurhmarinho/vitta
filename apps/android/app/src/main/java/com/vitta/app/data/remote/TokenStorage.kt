@@ -11,6 +11,8 @@ interface TokenStorage {
     fun getUserId(): String?
     fun getUserEmail(): String?
     fun getUserName(): String?
+    fun getUserHandle(): String?
+    fun getUserAvatarUrl(): String?
     fun getUserRole(): String?
     fun saveSession(
         accessToken: String,
@@ -21,6 +23,8 @@ interface TokenStorage {
         role: String? = null
     )
     fun saveUserName(fullName: String)
+    fun saveUserHandle(handle: String?)
+    fun saveUserAvatarUrl(avatarUrl: String?)
     fun saveUserRole(role: String)
     fun clear()
     fun hasSession(): Boolean = !getAccessToken().isNullOrBlank()
@@ -34,6 +38,8 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
     override fun getUserId(): String? = prefs.getString(KEY_USER_ID, null)
     override fun getUserEmail(): String? = prefs.getString(KEY_USER_EMAIL, null)
     override fun getUserName(): String? = prefs.getString(KEY_USER_NAME, null)
+    override fun getUserHandle(): String? = prefs.getString(KEY_USER_HANDLE, null)
+    override fun getUserAvatarUrl(): String? = prefs.getString(KEY_USER_AVATAR_URL, null)
     override fun getUserRole(): String? = prefs.getString(KEY_USER_ROLE, null)
 
     override fun saveSession(
@@ -59,6 +65,20 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         prefs.edit().putString(KEY_USER_NAME, fullName).apply()
     }
 
+    override fun saveUserHandle(handle: String?) {
+        prefs.edit().apply {
+            if (handle.isNullOrBlank()) remove(KEY_USER_HANDLE) else putString(KEY_USER_HANDLE, handle)
+            apply()
+        }
+    }
+
+    override fun saveUserAvatarUrl(avatarUrl: String?) {
+        prefs.edit().apply {
+            if (avatarUrl.isNullOrBlank()) remove(KEY_USER_AVATAR_URL) else putString(KEY_USER_AVATAR_URL, avatarUrl)
+            apply()
+        }
+    }
+
     override fun saveUserRole(role: String) {
         prefs.edit().putString(KEY_USER_ROLE, role).apply()
     }
@@ -74,6 +94,8 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_EMAIL = "user_email"
         const val KEY_USER_NAME = "user_name"
+        const val KEY_USER_HANDLE = "user_handle"
+        const val KEY_USER_AVATAR_URL = "user_avatar_url"
         const val KEY_USER_ROLE = "user_role"
 
         fun createPreferences(context: Context): SharedPreferences {

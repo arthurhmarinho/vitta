@@ -55,9 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
+import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
-import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.RpeScale
 import com.vitta.app.util.VittaFormatters
 import kotlinx.coroutines.launch
@@ -66,11 +66,13 @@ import kotlinx.coroutines.launch
 fun WorkoutExecutionScreen(
     repository: WorkoutRepository,
     sessionId: String,
+    weightUnit: WeightUnit,
     onBack: () -> Unit,
     onCompleted: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
 
     var workoutTitle by remember { mutableStateOf("Treino") }
     var exercises by remember { mutableStateOf<List<CachedWorkoutExerciseEntity>>(emptyList()) }
@@ -87,6 +89,8 @@ fun WorkoutExecutionScreen(
     var painFlag by remember { mutableStateOf(false) }
     var painNote by remember { mutableStateOf("") }
     var finishError by remember { mutableStateOf<String?>(null) }
+
+    val loadStepKg = if (weightUnit == WeightUnit.LB) VittaFormatters.convertToKg(5.0, WeightUnit.LB) else 2.5
 
     LaunchedEffect(sessionId) {
         val summary = repository.getSessionSummary(sessionId)
@@ -115,36 +119,35 @@ fun WorkoutExecutionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(VittaColors.Paper)
+            .background(colorScheme.background)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        // Topo
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar",
-                    tint = VittaColors.Ink
+                    tint = colorScheme.onBackground
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = workoutTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = VittaColors.Ink
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colorScheme.onBackground
                 )
                 if (currentExercise != null) {
                     Text(
                         text = "exercício ${currentIndex + 1} de ${exercises.size} · série $nextSetNumber de ${currentExercise.targetSets}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = VittaColors.MutedText
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -153,7 +156,7 @@ fun WorkoutExecutionScreen(
 
         if (!isLoaded) {
             Spacer(modifier = Modifier.height(32.dp))
-            Text("Carregando treino...", color = VittaColors.MutedText)
+            Text("Carregando treino...", color = colorScheme.onSurfaceVariant)
             return@Column
         }
 
@@ -162,52 +165,50 @@ fun WorkoutExecutionScreen(
             Text(
                 text = "Nenhum exercício encontrado neste treino.",
                 style = MaterialTheme.typography.titleMedium,
-                color = VittaColors.Ink
+                color = colorScheme.onBackground
             )
             return@Column
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Nome do exercício + navegação anterior/próximo
         Text(
             text = currentExercise.exerciseName,
             style = MaterialTheme.typography.headlineMedium,
-            color = VittaColors.Ink
+            color = colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Banner Lima Volt com meta do coach
         val loadMeta = currentExercise.targetLoadKg?.let {
-            " · ${VittaFormatters.formatLoadWithUnit(it)}"
+            " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
         }.orEmpty()
         val rpeMeta = currentExercise.targetRpe?.let { " · PSE $it" }.orEmpty()
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = VittaColors.Volt
+            shape = RoundedCornerShape(12.dp),
+            color = colorScheme.primary.copy(alpha = 0.09f),
+            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f))
         ) {
             Text(
                 text = "Meta do coach: ${currentExercise.targetSets}×${currentExercise.targetReps}$loadMeta$rpeMeta",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = VittaColors.Ink,
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Controles táteis lado a lado: carga (kg) e repetições
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StepperCard(
-                label = "carga (kg)",
-                value = VittaFormatters.formatLoadKg(loadKg),
-                onDecrement = { loadKg = (loadKg - 2.5).coerceAtLeast(0.0) },
-                onIncrement = { loadKg += 2.5 },
+                label = "carga (${weightUnit.label})",
+                value = VittaFormatters.formatLoadValue(loadKg, weightUnit),
+                onDecrement = { loadKg = (loadKg - loadStepKg).coerceAtLeast(0.0) },
+                onIncrement = { loadKg += loadStepKg },
                 modifier = Modifier.weight(1f)
             )
             StepperCard(
@@ -221,11 +222,10 @@ fun WorkoutExecutionScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Grade 2x5 de PSE (1-10)
         Text(
             text = "PSE (esforço percebido)",
             style = MaterialTheme.typography.labelMedium,
-            color = VittaColors.MutedText
+            color = colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,24 +236,26 @@ fun WorkoutExecutionScreen(
                 ) {
                     range.forEach { value ->
                         val isSelected = selectedRpe == value
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) colorScheme.primary else colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) colorScheme.primary else colorScheme.outline
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isSelected) VittaColors.Orange else VittaColors.SurfaceCard
-                                )
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { selectedRpe = value }
                         ) {
-                            Text(
-                                text = value.toString(),
-                                color = if (isSelected) VittaColors.Paper else VittaColors.Ink,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = value.toString(),
+                                    color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -263,20 +265,19 @@ fun WorkoutExecutionScreen(
         Text(
             text = RpeScale.labelFor(selectedRpe),
             style = MaterialTheme.typography.labelMedium,
-            color = VittaColors.Ink
+            color = colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Chips opcionais: nota e dor/incômodo
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = showNoteField,
                 onClick = { showNoteField = !showNoteField },
                 label = { Text("Observação") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VittaColors.Ink,
-                    selectedLabelColor = VittaColors.Paper
+                    selectedContainerColor = colorScheme.onSurface,
+                    selectedLabelColor = colorScheme.surface
                 )
             )
             FilterChip(
@@ -293,9 +294,9 @@ fun WorkoutExecutionScreen(
                     }
                 } else null,
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VittaColors.Orange,
-                    selectedLabelColor = VittaColors.Paper,
-                    selectedLeadingIconColor = VittaColors.Paper
+                    selectedContainerColor = colorScheme.primary,
+                    selectedLabelColor = colorScheme.onPrimary,
+                    selectedLeadingIconColor = colorScheme.onPrimary
                 )
             )
         }
@@ -305,12 +306,14 @@ fun WorkoutExecutionScreen(
             OutlinedTextField(
                 value = setNote,
                 onValueChange = { setNote = it.take(300) },
-                label = { Text("Nota da série (opcional)") },
+                placeholder = { Text("Nota da série (opcional)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = VittaColors.Ink,
-                    unfocusedBorderColor = VittaColors.MonoMuted
+                    focusedContainerColor = colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    unfocusedContainerColor = colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    focusedBorderColor = colorScheme.onSurface.copy(alpha = 0.45f),
+                    unfocusedBorderColor = colorScheme.outline
                 )
             )
         }
@@ -320,19 +323,20 @@ fun WorkoutExecutionScreen(
             OutlinedTextField(
                 value = painNote,
                 onValueChange = { painNote = it.take(300) },
-                label = { Text("Onde incomodou? (ex.: joelho direito)") },
+                placeholder = { Text("Onde incomodou? (ex.: joelho direito)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = VittaColors.Orange,
-                    unfocusedBorderColor = VittaColors.Orange.copy(alpha = 0.5f)
+                    focusedContainerColor = colorScheme.primary.copy(alpha = 0.06f),
+                    unfocusedContainerColor = colorScheme.primary.copy(alpha = 0.04f),
+                    focusedBorderColor = colorScheme.primary,
+                    unfocusedBorderColor = colorScheme.primary.copy(alpha = 0.4f)
                 )
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Botão principal: Salvar série N
         Button(
             onClick = {
                 finishError = null
@@ -352,27 +356,26 @@ fun WorkoutExecutionScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(16.dp),
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = VittaColors.Orange,
-                contentColor = VittaColors.Paper
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary
             )
         ) {
             Text(
                 text = "Salvar série $nextSetNumber",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
         }
 
-        // Lista de séries salvas neste exercício
         if (setsForCurrent.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = VittaColors.SurfaceCard,
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                shape = RoundedCornerShape(14.dp),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     setsForCurrent.forEach { set ->
@@ -388,22 +391,20 @@ fun WorkoutExecutionScreen(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "Salva",
-                                    tint = VittaColors.Orange,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "série ${set.setNumber}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = VittaColors.Ink
+                                    color = colorScheme.onSurface
                                 )
                             }
                             val rpeText = set.rpe?.let { " · PSE $it" }.orEmpty()
                             Text(
-                                text = "${VittaFormatters.formatLoadWithUnit(set.loadKg)} × ${set.reps}$rpeText",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = VittaColors.Ink
+                                text = "${VittaFormatters.formatLoadWithUnit(set.loadKg, weightUnit)} × ${set.reps}$rpeText",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurface
                             )
                         }
                     }
@@ -411,9 +412,8 @@ fun WorkoutExecutionScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Navegação entre exercícios
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -425,9 +425,9 @@ fun WorkoutExecutionScreen(
                     .weight(1f)
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
-                Text("Anterior", color = VittaColors.Ink)
+                Text("Anterior", color = colorScheme.onSurface)
             }
             OutlinedButton(
                 onClick = { if (currentIndex < exercises.lastIndex) currentIndex += 1 },
@@ -436,9 +436,9 @@ fun WorkoutExecutionScreen(
                     .weight(1f)
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, VittaColors.MonoMuted)
+                border = BorderStroke(1.dp, colorScheme.outline)
             ) {
-                Text("Próximo", color = VittaColors.Ink)
+                Text("Próximo", color = colorScheme.onSurface)
             }
         }
 
@@ -446,14 +446,13 @@ fun WorkoutExecutionScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = finishError.orEmpty(),
-                color = VittaColors.Error,
-                style = MaterialTheme.typography.bodyMedium
+                color = colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
             )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Concluir treino
         Button(
             onClick = {
                 if (savedSets.isEmpty()) {
@@ -476,15 +475,15 @@ fun WorkoutExecutionScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = VittaColors.Ink,
-                contentColor = VittaColors.Paper
+                containerColor = colorScheme.onSurface,
+                contentColor = colorScheme.surface
             )
         ) {
             Text(
                 text = "Concluir treino (${savedSets.size} série${if (savedSets.size == 1) "" else "s"})",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -499,11 +498,12 @@ private fun StepperCard(
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = VittaColors.SurfaceCard,
-        border = BorderStroke(1.dp, VittaColors.MonoMuted)
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -512,39 +512,41 @@ private fun StepperCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = VittaColors.MutedText
+                color = colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 32.sp,
+                    fontSize = 30.sp,
                     fontFeatureSettings = "tnum"
                 ),
-                color = VittaColors.Ink
+                color = colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
                     shape = CircleShape,
-                    color = VittaColors.Paper,
+                    color = colorScheme.surfaceVariant,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .clickable { onDecrement() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Remove, contentDescription = "Diminuir", tint = VittaColors.Ink)
+                        Icon(Icons.Default.Remove, contentDescription = "Diminuir", tint = colorScheme.onSurface)
                     }
                 }
                 Surface(
                     shape = CircleShape,
-                    color = VittaColors.Ink,
+                    color = colorScheme.onSurface,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .clickable { onIncrement() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Add, contentDescription = "Aumentar", tint = VittaColors.Paper)
+                        Icon(Icons.Default.Add, contentDescription = "Aumentar", tint = colorScheme.surface)
                     }
                 }
             }
