@@ -80,6 +80,49 @@ data class ProfileDto(
 )
 
 @Serializable
+data class UpdateProfileRequest(
+    @SerialName("full_name") val fullName: String? = null,
+    val handle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null
+)
+
+@Serializable
+data class UpdateProfileData(
+    val profile: ProfileDto
+)
+
+@Serializable
+data class SessionsData(
+    val sessions: List<RemoteSessionDto> = emptyList()
+)
+
+@Serializable
+data class RemoteSessionDto(
+    val id: String,
+    @SerialName("workout_id") val workoutId: String? = null,
+    val title: String,
+    @SerialName("started_at") val startedAt: String,
+    @SerialName("completed_at") val completedAt: String? = null,
+    val notes: String? = null,
+    @SerialName("pain_flag") val painFlag: Boolean = false,
+    @SerialName("pain_note") val painNote: String? = null,
+    val sets: List<RemoteSessionSetDto> = emptyList()
+)
+
+@Serializable
+data class RemoteSessionSetDto(
+    val id: String,
+    @SerialName("session_id") val sessionId: String,
+    @SerialName("exercise_id") val exerciseId: String,
+    @SerialName("set_number") val setNumber: Int,
+    @SerialName("load_kg") val loadKg: Double,
+    val reps: Int,
+    val rpe: Int? = null,
+    val notes: String? = null,
+    @SerialName("performed_at") val performedAt: String
+)
+
+@Serializable
 data class WorkoutsData(
     val workouts: List<WorkoutDto> = emptyList()
 )
@@ -324,7 +367,17 @@ data class ProgressExerciseDto(
     @SerialName("delta_kg") val deltaKg: Double = 0.0,
     @SerialName("avg_rpe") val avgRpe: Double? = null,
     @SerialName("suggested_next_load_kg") val suggestedNextLoadKg: Double? = null,
-    @SerialName("suggestion_reason") val suggestionReason: String? = null
+    @SerialName("suggestion_reason") val suggestionReason: String? = null,
+    val series: List<ProgressSeriesPointDto> = emptyList()
+)
+
+@Serializable
+data class ProgressSeriesPointDto(
+    @SerialName("session_id") val sessionId: String,
+    @SerialName("date_label") val dateLabel: String,
+    @SerialName("started_at") val startedAt: String,
+    @SerialName("max_load_kg") val maxLoadKg: Double = 0.0,
+    @SerialName("avg_rpe") val avgRpe: Double? = null
 )
 
 @Serializable
