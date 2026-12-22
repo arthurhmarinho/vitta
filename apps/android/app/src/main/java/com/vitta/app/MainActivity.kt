@@ -20,7 +20,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             VittaTheme {
-                VittaApp(repository = app.container.repository)
+                VittaApp(
+                    repository = app.container.repository,
+                    coachRepository = app.container.coachRepository
+                )
             }
         }
     }

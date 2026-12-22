@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-14110F?style=flat-square" alt="Licença MIT" /></a>
-  <img src="https://img.shields.io/badge/status-em%20construção-FF4D1F?style=flat-square" alt="Status: Em construção" />
+  <img src="https://img.shields.io/badge/status-MVP%20completo-D7FF3E?style=flat-square&labelColor=14110F" alt="Status: MVP completo" />
   <img src="https://img.shields.io/badge/web-Next.js%20%2B%20Tailwind-2B3BFF?style=flat-square" alt="Web: Next.js + Tailwind" />
   <img src="https://img.shields.io/badge/mobile-Kotlin%20%2B%20Compose-D7FF3E?style=flat-square&labelColor=14110F" alt="Mobile: Kotlin + Compose" />
   <img src="https://img.shields.io/badge/db-Supabase-14110F?style=flat-square" alt="Banco: Supabase" />
@@ -86,13 +86,44 @@ Os ativos oficiais em SVG ficam em [`assets/brand/`](./assets/brand/).
 
 ---
 
+## Demo & Produção
+
+- **Web & API:** [https://vittatreino.vercel.app](https://vittatreino.vercel.app)
+
+## Rodando localmente
+
+### Web & API (`apps/web`)
+
+```bash
+cd apps/web
+corepack pnpm install
+corepack pnpm dev
+```
+
+Verificações:
+
+```bash
+corepack pnpm typecheck && corepack pnpm lint && corepack pnpm test && corepack pnpm build
+```
+
+### App Android (`apps/android`)
+
+```bash
+cd apps/android
+ANDROID_HOME=/path/to/Android/Sdk ./gradlew testDebugUnitTest assembleDebug
+```
+
+O APK de debug é gerado em `apps/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+---
+
 ## Roadmap (Fases)
 
-- [ ] **Fase 0 — Fundação:** banco Supabase (schema + RLS), autenticação (coach/aluno) e setup base do projeto web (`apps/web`) com deploy na Vercel.
-- [ ] **Fase 1 — Núcleo Coach + API:** API REST `/api/v1/*`, cadastro de alunos, biblioteca de exercícios e montagem/envio de treinos no painel web.
-- [ ] **Fase 2 — App Android (MVP Aluno):** login, treino do dia, registro série a série (carga, reps, PSE, notas), persistência offline-first e geração do primeiro `.apk`.
-- [ ] **Fase 3 — Progresso e Selo Generativo:** histórico por exercício (caderno), gráfico Carga × PSE no painel do coach, tela de evolução do aluno e selo único compartilhável.
-- [ ] **Fase 4 — Modo Coach no Mobile & Polimento:** visão "Sua turma" e montagem rápida no Android, landing page pública e melhorias baseadas nos testes reais.
+- [x] **Fase 0 — Fundação:** banco Supabase (schema + RLS), autenticação (coach/aluno) e setup base do projeto web (`apps/web`) com deploy na Vercel.
+- [x] **Fase 1 — Núcleo Coach + API:** API REST `/api/v1/*`, cadastro de alunos, biblioteca de exercícios e montagem/envio de treinos no painel web.
+- [x] **Fase 2 — App Android (MVP Aluno):** login, treino do dia, registro série a série (carga, reps, PSE, notas), persistência offline-first e geração do primeiro `.apk`.
+- [x] **Fase 3 — Progresso e Selo Generativo:** histórico por exercício (caderno), gráfico Carga × PSE no painel do coach, tela de evolução do aluno e selo único compartilhável.
+- [x] **Fase 4 — Modo Coach no Mobile & Polimento:** sinais reais da turma (`dor` / `parado` / `em dia`), visão "Sua turma", convites, progresso do aluno e montagem rápida de treino no Android, landing page pública e documentação atualizada.
 
 ---
 

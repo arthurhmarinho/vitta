@@ -11,14 +11,17 @@ interface TokenStorage {
     fun getUserId(): String?
     fun getUserEmail(): String?
     fun getUserName(): String?
+    fun getUserRole(): String?
     fun saveSession(
         accessToken: String,
         refreshToken: String,
         userId: String?,
         email: String?,
-        fullName: String? = null
+        fullName: String? = null,
+        role: String? = null
     )
     fun saveUserName(fullName: String)
+    fun saveUserRole(role: String)
     fun clear()
     fun hasSession(): Boolean = !getAccessToken().isNullOrBlank()
 }
@@ -31,13 +34,15 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
     override fun getUserId(): String? = prefs.getString(KEY_USER_ID, null)
     override fun getUserEmail(): String? = prefs.getString(KEY_USER_EMAIL, null)
     override fun getUserName(): String? = prefs.getString(KEY_USER_NAME, null)
+    override fun getUserRole(): String? = prefs.getString(KEY_USER_ROLE, null)
 
     override fun saveSession(
         accessToken: String,
         refreshToken: String,
         userId: String?,
         email: String?,
-        fullName: String?
+        fullName: String?,
+        role: String?
     ) {
         prefs.edit().apply {
             putString(KEY_ACCESS_TOKEN, accessToken)
@@ -45,12 +50,17 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
             if (userId != null) putString(KEY_USER_ID, userId)
             if (email != null) putString(KEY_USER_EMAIL, email)
             if (!fullName.isNullOrBlank()) putString(KEY_USER_NAME, fullName)
+            if (!role.isNullOrBlank()) putString(KEY_USER_ROLE, role)
             apply()
         }
     }
 
     override fun saveUserName(fullName: String) {
         prefs.edit().putString(KEY_USER_NAME, fullName).apply()
+    }
+
+    override fun saveUserRole(role: String) {
+        prefs.edit().putString(KEY_USER_ROLE, role).apply()
     }
 
     override fun clear() {
@@ -64,6 +74,7 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_EMAIL = "user_email"
         const val KEY_USER_NAME = "user_name"
+        const val KEY_USER_ROLE = "user_role"
 
         fun createPreferences(context: Context): SharedPreferences {
             return runCatching {

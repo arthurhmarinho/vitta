@@ -181,3 +181,156 @@ data class SyncSetPayload(
 data class SyncSessionsData(
     @SerialName("synced_ids") val syncedIds: List<String> = emptyList()
 )
+
+// --- Coach Mode DTOs ---
+
+@Serializable
+data class StudentsData(
+    val students: List<StudentRosterDto> = emptyList()
+)
+
+@Serializable
+data class StudentRosterDto(
+    @SerialName("link_id") val linkId: String,
+    @SerialName("student_id") val studentId: String,
+    val status: String = "active",
+    @SerialName("weekly_goal") val weeklyGoal: Int = 4,
+    val notes: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    val profile: StudentProfileDto,
+    @SerialName("active_workouts_count") val activeWorkoutsCount: Int = 0,
+    @SerialName("sessions_this_week") val sessionsThisWeek: Int = 0,
+    @SerialName("last_session_at") val lastSessionAt: String? = null,
+    @SerialName("latest_pain_note") val latestPainNote: String? = null,
+    @SerialName("alert_status") val alertStatus: String = "ok"
+)
+
+@Serializable
+data class StudentProfileDto(
+    val id: String,
+    @SerialName("full_name") val fullName: String = "Aluno",
+    val handle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null
+)
+
+@Serializable
+data class InvitesData(
+    val invites: List<CoachInviteDto> = emptyList()
+)
+
+@Serializable
+data class InviteData(
+    val invite: CoachInviteDto
+)
+
+@Serializable
+data class CoachInviteDto(
+    val id: String,
+    @SerialName("coach_id") val coachId: String,
+    val code: String,
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("max_uses") val maxUses: Int = 1,
+    @SerialName("uses_count") val usesCount: Int = 0,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class CreateInviteRequest(
+    @SerialName("max_uses") val maxUses: Int = 5,
+    @SerialName("expires_in_days") val expiresInDays: Int = 7
+)
+
+@Serializable
+data class ExercisesData(
+    val exercises: List<ExerciseDto> = emptyList()
+)
+
+@Serializable
+data class ExerciseDto(
+    val id: String,
+    @SerialName("coach_id") val coachId: String? = null,
+    val name: String,
+    @SerialName("muscle_group") val muscleGroup: String,
+    val equipment: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class CreateWorkoutRequest(
+    @SerialName("student_id") val studentId: String? = null,
+    val title: String,
+    @SerialName("coach_note") val coachNote: String? = null,
+    @SerialName("estimated_minutes") val estimatedMinutes: Int? = null,
+    @SerialName("sort_order") val sortOrder: Int = 0,
+    @SerialName("is_active") val isActive: Boolean = true,
+    val exercises: List<WorkoutExerciseInputDto>
+)
+
+@Serializable
+data class WorkoutExerciseInputDto(
+    @SerialName("exercise_id") val exerciseId: String,
+    @SerialName("target_sets") val targetSets: Int,
+    @SerialName("target_reps") val targetReps: Int,
+    @SerialName("target_load_kg") val targetLoadKg: Double? = null,
+    @SerialName("target_rpe") val targetRpe: Int? = null,
+    @SerialName("rest_seconds") val restSeconds: Int? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class SingleWorkoutData(
+    val workout: WorkoutDto
+)
+
+@Serializable
+data class ProgressData(
+    val student: ProgressStudentDto,
+    val weeks: Int = 8,
+    val consistency: ConsistencySummaryDto,
+    val exercises: List<ProgressExerciseDto> = emptyList(),
+    @SerialName("recent_alerts") val recentAlerts: List<ProgressAlertDto> = emptyList()
+)
+
+@Serializable
+data class ProgressStudentDto(
+    val id: String,
+    @SerialName("full_name") val fullName: String = "Aluno",
+    val handle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("weekly_goal") val weeklyGoal: Int = 4
+)
+
+@Serializable
+data class ConsistencySummaryDto(
+    val days: List<ConsistencyDayDto> = emptyList(),
+    @SerialName("completed_sessions") val completedSessions: Int = 0,
+    @SerialName("target_sessions") val targetSessions: Int = 16
+)
+
+@Serializable
+data class ConsistencyDayDto(
+    val date: String,
+    val done: Boolean
+)
+
+@Serializable
+data class ProgressExerciseDto(
+    @SerialName("exercise_id") val exerciseId: String,
+    val name: String,
+    @SerialName("muscle_group") val muscleGroup: String = "",
+    @SerialName("sessions_count") val sessionsCount: Int = 0,
+    @SerialName("first_load_kg") val firstLoadKg: Double = 0.0,
+    @SerialName("latest_load_kg") val latestLoadKg: Double = 0.0,
+    @SerialName("delta_kg") val deltaKg: Double = 0.0,
+    @SerialName("avg_rpe") val avgRpe: Double? = null,
+    @SerialName("suggested_next_load_kg") val suggestedNextLoadKg: Double? = null,
+    @SerialName("suggestion_reason") val suggestionReason: String? = null
+)
+
+@Serializable
+data class ProgressAlertDto(
+    @SerialName("session_id") val sessionId: String,
+    val title: String,
+    @SerialName("started_at") val startedAt: String,
+    @SerialName("pain_note") val painNote: String? = null
+)

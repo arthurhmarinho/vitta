@@ -78,7 +78,11 @@ class WorkoutRepository(
 
     fun currentUserEmail(): String? = tokenStorage.getUserEmail()
 
-    suspend fun login(email: String, password: String): Result<Unit> = runCatching {
+    fun currentUserRole(): String = tokenStorage.getUserRole() ?: "student"
+
+    fun isCoach(): Boolean = currentUserRole() == "coach"
+
+    suspend fun login(email: String, password: String): Result<String> = runCatching {
         val response = authApi.signInWithPassword(SignInRequest(email.trim(), password))
         if (!response.isSuccessful) {
             error(parseSupabaseError(response, "Email ou senha inválidos."))
@@ -87,17 +91,26 @@ class WorkoutRepository(
         val access = body?.accessToken ?: error("Resposta de login sem token.")
         val refresh = body.refreshToken ?: error("Resposta de login sem refresh token.")
         tokenStorage.saveSession(access, refresh, body.user?.id, body.user?.email ?: email.trim())
-        fetchAndStoreProfileName()
-        refreshWorkouts()
+        val role = fetchAndStoreProfile()
+        if (role != "coach") {
+            runCatching { refreshWorkouts() }
+        }
+        role
     }
 
-    suspend fun signUp(fullName: String, email: String, password: String): Result<String?> =
+    suspend fun signUp(
+        fullName: String,
+        email: String,
+        password: String,
+        role: String = "student"
+    ): Result<String?> =
         runCatching {
+            val normalizedRole = if (role == "coach") "coach" else "student"
             val response = authApi.signUp(
                 SignUpRequest(
                     email = email.trim(),
                     password = password,
-                    data = SignUpMetadata(fullName = fullName.trim(), role = "student")
+                    data = SignUpMetadata(fullName = fullName.trim(), role = normalizedRole)
                 )
             )
             if (!response.isSuccessful) {
@@ -112,9 +125,13 @@ class WorkoutRepository(
                     refresh,
                     body.user?.id,
                     body.user?.email ?: email.trim(),
-                    fullName.trim()
+                    fullName.trim(),
+                    normalizedRole
                 )
-                refreshWorkouts()
+                val resolvedRole = fetchAndStoreProfile()
+                if (resolvedRole != "coach") {
+                    runCatching { refreshWorkouts() }
+                }
                 null
             } else {
                 "Conta criada! Confirme seu email e depois entre no app."
@@ -131,16 +148,23 @@ class WorkoutRepository(
         sessionDao.clearAllSessions()
     }
 
-    suspend fun fetchAndStoreProfileName() {
+    suspend fun fetchAndStoreProfile(): String {
         runCatching {
             val res = vittaApi.getMe()
             if (res.isSuccessful) {
-                val name = res.body()?.data?.profile?.fullName
-                if (!name.isNullOrBlank()) {
-                    tokenStorage.saveUserName(name)
+                val profile = res.body()?.data?.profile
+                if (profile != null) {
+                    if (profile.fullName.isNotBlank()) {
+                        tokenStorage.saveUserName(profile.fullName)
+                    }
+                    if (profile.role == "coach" || profile.role == "student") {
+                        tokenStorage.saveUserRole(profile.role)
+                        return profile.role
+                    }
                 }
             }
         }
+        return currentUserRole()
     }
 
     suspend fun refreshWorkouts(): Result<List<CachedWorkoutEntity>> = runCatching {

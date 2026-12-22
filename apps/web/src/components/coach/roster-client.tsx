@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { InvitesDrawer } from "@/components/coach/invites-drawer";
+import type { StudentAlertStatus } from "@/lib/roster-status";
 import type { CoachInviteRow, CoachStudentStatus } from "@/lib/supabase/types";
 
 export type RosterStudent = {
@@ -29,7 +30,33 @@ export type RosterStudent = {
     avatar_url: string | null;
   };
   active_workouts_count: number;
+  sessions_this_week: number;
+  last_session_at: string | null;
+  latest_pain_note: string | null;
+  alert_status: StudentAlertStatus;
 };
+
+function signalBadge(student: RosterStudent): {
+  label: string;
+  className: string;
+} {
+  if (student.alert_status === "pain") {
+    return {
+      label: student.latest_pain_note ?? "Dor reportada",
+      className: "bg-vitta-volt text-vitta-ink",
+    };
+  }
+  if (student.alert_status === "idle") {
+    return {
+      label: "Parado",
+      className: "bg-vitta-orange text-vitta-ink",
+    };
+  }
+  return {
+    label: "Em dia",
+    className: "bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]",
+  };
+}
 
 type RosterClientProps = {
   initialStudents: RosterStudent[];
@@ -263,13 +290,16 @@ export function RosterClient({
               <thead className="border-b border-[var(--app-border)] text-xs text-[var(--app-fg-muted)]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Aluno</th>
-                  <th className="px-4 py-2.5 font-medium">Meta semanal</th>
+                  <th className="px-4 py-2.5 font-medium">Sinal</th>
+                  <th className="px-4 py-2.5 font-medium">Semana</th>
                   <th className="px-4 py-2.5 font-medium">Treinos ativos</th>
                   <th className="px-4 py-2.5 text-right font-medium">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
-                {visibleStudents.map((student) => (
+                {visibleStudents.map((student) => {
+                  const signal = signalBadge(student);
+                  return (
                   <tr key={student.link_id} className="hover:bg-[var(--app-surface-muted)]/40">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
@@ -299,8 +329,16 @@ export function RosterClient({
                         </div>
                       </div>
                     </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex max-w-[180px] items-center truncate rounded-md px-2 py-0.5 text-[11px] font-semibold ${signal.className}`}
+                        title={signal.label}
+                      >
+                        {signal.label}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs tabular-nums text-[var(--app-fg)]">
-                      {student.weekly_goal}/sem
+                      {student.sessions_this_week}/{student.weekly_goal}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs tabular-nums text-[var(--app-fg)]">
                       {student.active_workouts_count}
@@ -353,7 +391,8 @@ export function RosterClient({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
