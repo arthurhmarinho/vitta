@@ -7,6 +7,11 @@ import { StudentHomeClient } from "@/components/student/student-home-client";
 import { getAppNavItems } from "@/lib/app-nav";
 import { hydrateWorkouts } from "@/lib/api/workouts";
 import { requireUserProfile } from "@/lib/auth/session";
+import {
+  computeStudentAlertStatus,
+  sortByAlertPriority,
+  type RosterSessionInput,
+} from "@/lib/roster-status";
 
 export const dynamic = "force-dynamic";
 
@@ -54,14 +59,24 @@ export default async function AppHomePage() {
 
     const links = linksRes.data ?? [];
     const studentIds = links.map((l) => l.student_id);
+    const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-    const profilesRes =
+    const [profilesRes, sessionsRes] =
       studentIds.length > 0
-        ? await supabase
-            .from("profiles")
-            .select("id, full_name, handle, avatar_url")
-            .in("id", studentIds)
-        : { data: [] };
+        ? await Promise.all([
+            supabase
+              .from("profiles")
+              .select("id, full_name, handle, avatar_url")
+              .in("id", studentIds),
+            supabase
+              .from("workout_sessions")
+              .select("student_id, started_at, completed_at, pain_flag, pain_note")
+              .in("student_id", studentIds)
+              .not("completed_at", "is", null)
+              .gte("started_at", thirtyDaysAgoIso)
+              .order("started_at", { ascending: false }),
+          ])
+        : [{ data: [] }, { data: [] }];
 
     const profileMap = new Map(
       (profilesRes.data ?? []).map((p) => [p.id, p])
@@ -72,25 +87,46 @@ export default async function AppHomePage() {
         workoutCountMap.set(w.student_id, (workoutCountMap.get(w.student_id) ?? 0) + 1);
       }
     }
+    const sessionsByStudent = new Map<string, RosterSessionInput[]>();
+    for (const s of sessionsRes.data ?? []) {
+      const list = sessionsByStudent.get(s.student_id) ?? [];
+      list.push({
+        started_at: s.started_at,
+        completed_at: s.completed_at,
+        pain_flag: Boolean(s.pain_flag),
+        pain_note: s.pain_note,
+      });
+      sessionsByStudent.set(s.student_id, list);
+    }
 
-    const students: RosterStudent[] = links.map((link) => {
-      const p = profileMap.get(link.student_id);
-      return {
-        link_id: link.id,
-        student_id: link.student_id,
-        status: link.status,
-        weekly_goal: link.weekly_goal,
-        notes: link.notes,
-        created_at: link.created_at,
-        profile: {
-          id: link.student_id,
-          full_name: p?.full_name?.trim() || "Aluno",
-          handle: p?.handle ?? null,
-          avatar_url: p?.avatar_url ?? null,
-        },
-        active_workouts_count: workoutCountMap.get(link.student_id) ?? 0,
-      };
-    });
+    const now = new Date();
+    const students: RosterStudent[] = sortByAlertPriority(
+      links.map((link) => {
+        const p = profileMap.get(link.student_id);
+        const alert = computeStudentAlertStatus(
+          sessionsByStudent.get(link.student_id) ?? [],
+          link.weekly_goal,
+          link.created_at,
+          now
+        );
+        return {
+          link_id: link.id,
+          student_id: link.student_id,
+          status: link.status,
+          weekly_goal: link.weekly_goal,
+          notes: link.notes,
+          created_at: link.created_at,
+          profile: {
+            id: link.student_id,
+            full_name: p?.full_name?.trim() || "Aluno",
+            handle: p?.handle ?? null,
+            avatar_url: p?.avatar_url ?? null,
+          },
+          active_workouts_count: workoutCountMap.get(link.student_id) ?? 0,
+          ...alert,
+        };
+      })
+    );
 
     return (
       <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-fg)]">
