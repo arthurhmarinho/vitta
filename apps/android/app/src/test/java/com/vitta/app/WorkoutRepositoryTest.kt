@@ -9,6 +9,7 @@ import com.vitta.app.data.local.SyncStatus
 import com.vitta.app.data.local.WorkoutDao
 import com.vitta.app.data.remote.ApiResponse
 import com.vitta.app.data.remote.AuthSessionResponse
+import com.vitta.app.data.remote.AuthUserDto
 import com.vitta.app.data.remote.CreateInviteRequest
 import com.vitta.app.data.remote.CreateWorkoutRequest
 import com.vitta.app.data.remote.ExerciseSummaryDto
@@ -35,6 +36,7 @@ import com.vitta.app.data.remote.SyncSessionsRequest
 import com.vitta.app.data.remote.TokenStorage
 import com.vitta.app.data.remote.UpdateProfileData
 import com.vitta.app.data.remote.UpdateProfileRequest
+import com.vitta.app.data.remote.UpdateWeeklyGoalRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
 import com.vitta.app.data.remote.WorkoutExerciseDto
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonElement
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -325,6 +328,46 @@ class WorkoutRepositoryTest {
         assertEquals("https://example.com/avatar.jpg", repo.currentUserAvatarUrl())
     }
 
+    @Test
+    fun `weekly goal is stored, survives failures and profile updates, and is cleared on logout`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val profile = ProfileDto(id = "user-1", role = "student", fullName = "Aluno")
+        var online = true
+        val api = FakeVittaApi(
+            meHandler = {
+                if (online) {
+                    Response.success(
+                        ApiResponse(
+                            ok = true,
+                            data = MeData(AuthUserDto("user-1"), profile, weeklyGoal = 3)
+                        )
+                    )
+                } else {
+                    Response.error(500, "{}".toResponseBody())
+                }
+            },
+            updateMeHandler = {
+                Response.success(ApiResponse(ok = true, data = UpdateProfileData(profile)))
+            }
+        )
+        val repo = WorkoutRepository(FakeWorkoutDao(), FakeSessionDao(), FakeAuthApi(), api, tokenStorage)
+
+        assertTrue(repo.refreshWorkouts().isSuccess)
+        assertEquals(3, repo.weeklyGoal.value)
+        assertEquals(3, tokenStorage.getWeeklyGoal())
+
+        online = false
+        assertTrue(repo.refreshWorkouts().isSuccess)
+        assertEquals(3, repo.weeklyGoal.value)
+
+        repo.updateProfile(fullName = "Aluno").getOrThrow()
+        assertEquals(3, repo.weeklyGoal.value)
+
+        repo.logout()
+        assertEquals(null, repo.weeklyGoal.value)
+        assertEquals(null, tokenStorage.getWeeklyGoal())
+    }
+
     private fun createRepository(
         workoutDao: WorkoutDao,
         sessionDao: SessionDao,
@@ -358,6 +401,11 @@ private class FakeTokenStorage : TokenStorage {
     override fun getUserHandle() = handle
     override fun getUserAvatarUrl() = avatarUrl
     override fun getUserRole() = role
+    private var weeklyGoal: Int? = null
+    override fun getWeeklyGoal() = weeklyGoal
+    override fun saveWeeklyGoal(goal: Int?) {
+        weeklyGoal = goal
+    }
     override fun saveSession(
         accessToken: String,
         refreshToken: String,
@@ -391,6 +439,7 @@ private class FakeTokenStorage : TokenStorage {
         handle = null
         avatarUrl = null
         role = null
+        weeklyGoal = null
     }
 }
 
@@ -414,11 +463,18 @@ private class FakeVittaApi(
     private val sessionsHandler: () -> Response<ApiResponse<SessionsData>> = {
         Response.success(ApiResponse(ok = true, data = SessionsData()))
     },
+    private val meHandler: () -> Response<ApiResponse<MeData>> = {
+        Response.error(500, "{}".toResponseBody())
+    },
     private val updateMeHandler: (UpdateProfileRequest) -> Response<ApiResponse<UpdateProfileData>> = {
         throw NotImplementedError()
     }
 ) : VittaApi {
-    override suspend fun getMe(): Response<ApiResponse<MeData>> = throw NotImplementedError()
+    override suspend fun getMe(): Response<ApiResponse<MeData>> = meHandler()
+    override suspend fun updateStudent(
+        studentId: String,
+        request: UpdateWeeklyGoalRequest
+    ): Response<ApiResponse<JsonElement>> = throw NotImplementedError()
     override suspend fun updateMe(request: UpdateProfileRequest): Response<ApiResponse<UpdateProfileData>> =
         updateMeHandler(request)
     override suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>> =

@@ -53,7 +53,7 @@ import com.vitta.app.util.VittaFormatters
 fun StudentProgressScreen(
     repository: WorkoutRepository,
     weightUnit: WeightUnit,
-    weeklyGoal: Int,
+    weeklyGoal: Int?,
     isDarkTheme: Boolean,
     onGoToToday: () -> Unit,
     onNavigateToProfile: () -> Unit,
@@ -274,8 +274,20 @@ private fun ConsistencyCard(consistency: ConsistencyGrid) {
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colorScheme.onSurface
                 )
+                val done = consistency.completedSessions
                 Text(
-                    text = "${consistency.completedSessions} de ${consistency.targetSessions} treinos",
+                    text = when {
+                        consistency.targetSessions != null -> "$done de ${consistency.targetSessions} treinos"
+                        done == 1 -> "1 treino"
+                        else -> "$done treinos"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+            if (consistency.targetSessions != null) {
+                Text(
+                    text = "Definido pelo seu coach",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant
                 )

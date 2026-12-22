@@ -393,56 +393,6 @@ fun ProfileScreen(
                         onSelect = { preferencesStorage.setWeightUnit(it) }
                     )
                 }
-
-                HorizontalDivider(color = colorScheme.outline)
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Meta semanal",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${preferences.weeklyGoal} ${if (preferences.weeklyGoal == 1) "dia" else "dias"}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onSurface
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        (1..7).forEach { day ->
-                            val selected = preferences.weeklyGoal == day
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) roleAccent else colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) roleAccent else colorScheme.outline
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { preferencesStorage.setWeeklyGoal(day) }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = day.toString(),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (selected) VittaColors.OnBrandLight else colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 

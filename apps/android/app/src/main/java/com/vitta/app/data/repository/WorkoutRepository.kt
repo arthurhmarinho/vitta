@@ -25,6 +25,9 @@ import com.vitta.app.data.remote.UpdateProfileRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
@@ -51,6 +54,11 @@ class WorkoutRepository(
     private val tokenStorage: TokenStorage,
     private val json: Json = NetworkClientFactory.json
 ) {
+    private val _weeklyGoal = MutableStateFlow(tokenStorage.getWeeklyGoal())
+
+    /** Meta definida pelo coach; null sem vínculo. Persistida para uso offline. */
+    val weeklyGoal: StateFlow<Int?> = _weeklyGoal.asStateFlow()
+
     fun observeWorkouts(): Flow<List<CachedWorkoutEntity>> = workoutDao.observeWorkouts()
 
     fun observeExercises(workoutId: String): Flow<List<CachedWorkoutExerciseEntity>> =
@@ -151,6 +159,7 @@ class WorkoutRepository(
             runCatching { authApi.logout("Bearer $token") }
         }
         tokenStorage.clear()
+        _weeklyGoal.value = null
         workoutDao.replaceAll(emptyList(), emptyList())
         sessionDao.clearAllSessions()
     }
@@ -159,9 +168,12 @@ class WorkoutRepository(
         runCatching {
             val res = vittaApi.getMe()
             if (res.isSuccessful) {
-                val profile = res.body()?.data?.profile
-                if (profile != null) {
+                val data = res.body()?.data
+                if (data != null) {
+                    val profile = data.profile
                     storeProfile(profile)
+                    tokenStorage.saveWeeklyGoal(data.weeklyGoal)
+                    _weeklyGoal.value = data.weeklyGoal
                     if (profile.role == "coach" || profile.role == "student") {
                         return profile.role
                     }
@@ -208,6 +220,7 @@ class WorkoutRepository(
     }
 
     suspend fun refreshWorkouts(): Result<List<CachedWorkoutEntity>> = runCatching {
+        fetchAndStoreProfile() // atualiza a meta; engole as próprias falhas
         val response = vittaApi.getWorkouts()
         if (!response.isSuccessful) {
             error(parseVittaError(response, "Não foi possível carregar os treinos."))

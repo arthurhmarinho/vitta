@@ -55,7 +55,6 @@ export function SettingsClient({
 
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [unit, setUnit] = useState<"kg" | "lb">("kg");
-  const [weeklyGoal, setWeeklyGoal] = useState<number>(4);
 
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -68,19 +67,9 @@ export function SettingsClient({
     try {
       const raw = window.localStorage.getItem(PREFS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as {
-          unit?: "kg" | "lb";
-          weeklyGoal?: number;
-        };
+        const parsed = JSON.parse(raw) as { unit?: "kg" | "lb" };
         if (parsed.unit === "kg" || parsed.unit === "lb") {
           setUnit(parsed.unit);
-        }
-        if (
-          typeof parsed.weeklyGoal === "number" &&
-          parsed.weeklyGoal >= 1 &&
-          parsed.weeklyGoal <= 7
-        ) {
-          setWeeklyGoal(parsed.weeklyGoal);
         }
       }
     } catch {
@@ -101,13 +90,9 @@ export function SettingsClient({
     applyTheme(nextTheme);
   }
 
-  function handlePrefsChange(nextUnit: "kg" | "lb", nextGoal: number) {
+  function handleUnitChange(nextUnit: "kg" | "lb") {
     setUnit(nextUnit);
-    setWeeklyGoal(nextGoal);
-    window.localStorage.setItem(
-      PREFS_KEY,
-      JSON.stringify({ unit: nextUnit, weeklyGoal: nextGoal })
-    );
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify({ unit: nextUnit }));
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -474,10 +459,10 @@ export function SettingsClient({
         <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
           <h2 className="text-sm font-semibold">Preferências de treino</h2>
           <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
-            Padrão aplicado aos gráficos e metas semanais
+            Padrão aplicado aos gráficos
           </p>
 
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <div className="mt-4">
             <fieldset className="space-y-2">
               <legend className="text-xs font-medium">Unidade de carga</legend>
               <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5">
@@ -485,7 +470,7 @@ export function SettingsClient({
                   <button
                     key={option}
                     type="button"
-                    onClick={() => handlePrefsChange(option, weeklyGoal)}
+                    onClick={() => handleUnitChange(option)}
                     aria-pressed={unit === option}
                     className={`rounded-md px-3.5 py-1.5 font-mono text-xs font-medium transition-colors ${
                       unit === option
@@ -498,28 +483,6 @@ export function SettingsClient({
                 ))}
               </div>
             </fieldset>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="settings-weekly-goal"
-                className="flex items-center justify-between text-xs font-medium"
-              >
-                <span>Meta semanal</span>
-                <span className="font-mono tabular-nums">{weeklyGoal}× / semana</span>
-              </label>
-              <input
-                id="settings-weekly-goal"
-                type="range"
-                min={1}
-                max={7}
-                step={1}
-                value={weeklyGoal}
-                onChange={(event) =>
-                  handlePrefsChange(unit, Number(event.target.value))
-                }
-                className="w-full accent-vitta-orange"
-              />
-            </div>
           </div>
         </section>
       </main>

@@ -11,7 +11,6 @@ import { AppTopbar, type TopbarNavItem } from "@/components/layout/app-topbar";
 
 type UserPreferences = {
   unit: "kg" | "lb";
-  weeklyGoal: number;
 };
 
 type StudentItem = {
@@ -168,7 +167,6 @@ export function CoachPreviewClient() {
   const [selectedId, setSelectedId] = useState("marina");
   const [preferences, setPreferences] = useState<UserPreferences>({
     unit: "kg",
-    weeklyGoal: 4,
   });
 
   useEffect(() => {
@@ -178,12 +176,6 @@ export function CoachPreviewClient() {
       const parsed = JSON.parse(raw) as Partial<UserPreferences>;
       setPreferences((prev) => ({
         unit: parsed.unit === "kg" || parsed.unit === "lb" ? parsed.unit : prev.unit,
-        weeklyGoal:
-          typeof parsed.weeklyGoal === "number" &&
-          parsed.weeklyGoal >= 1 &&
-          parsed.weeklyGoal <= 7
-            ? parsed.weeklyGoal
-            : prev.weeklyGoal,
       }));
     } catch {
       // Ignora preferência inválida salva localmente.

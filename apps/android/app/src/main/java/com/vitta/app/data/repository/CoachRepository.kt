@@ -8,6 +8,7 @@ import com.vitta.app.data.remote.ExerciseDto
 import com.vitta.app.data.remote.NetworkClientFactory
 import com.vitta.app.data.remote.ProgressData
 import com.vitta.app.data.remote.StudentRosterDto
+import com.vitta.app.data.remote.UpdateWeeklyGoalRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
 import kotlinx.serialization.json.Json
@@ -28,6 +29,17 @@ class CoachRepository(
             error(body?.error?.message ?: "Não foi possível carregar a turma.")
         }
         body.data.students
+    }
+
+    suspend fun updateWeeklyGoal(studentId: String, goal: Int): Result<Unit> = runCatching {
+        val response = vittaApi.updateStudent(studentId, UpdateWeeklyGoalRequest(goal))
+        if (!response.isSuccessful) {
+            error(parseVittaError(response, "Não foi possível salvar a frequência."))
+        }
+        val body = response.body()
+        if (body == null || !body.ok) {
+            error(body?.error?.message ?: "Não foi possível salvar a frequência.")
+        }
     }
 
     suspend fun getInvites(): Result<List<CoachInviteDto>> = runCatching {

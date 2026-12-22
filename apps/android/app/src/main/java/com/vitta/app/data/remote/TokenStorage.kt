@@ -14,6 +14,7 @@ interface TokenStorage {
     fun getUserHandle(): String?
     fun getUserAvatarUrl(): String?
     fun getUserRole(): String?
+    fun getWeeklyGoal(): Int?
     fun saveSession(
         accessToken: String,
         refreshToken: String,
@@ -26,6 +27,7 @@ interface TokenStorage {
     fun saveUserHandle(handle: String?)
     fun saveUserAvatarUrl(avatarUrl: String?)
     fun saveUserRole(role: String)
+    fun saveWeeklyGoal(goal: Int?)
     fun clear()
     fun hasSession(): Boolean = !getAccessToken().isNullOrBlank()
 }
@@ -83,6 +85,16 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         prefs.edit().putString(KEY_USER_ROLE, role).apply()
     }
 
+    override fun getWeeklyGoal(): Int? =
+        if (prefs.contains(KEY_WEEKLY_GOAL)) prefs.getInt(KEY_WEEKLY_GOAL, 0) else null
+
+    override fun saveWeeklyGoal(goal: Int?) {
+        prefs.edit().apply {
+            if (goal == null) remove(KEY_WEEKLY_GOAL) else putInt(KEY_WEEKLY_GOAL, goal)
+            apply()
+        }
+    }
+
     override fun clear() {
         prefs.edit().clear().apply()
     }
@@ -97,6 +109,7 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         const val KEY_USER_HANDLE = "user_handle"
         const val KEY_USER_AVATAR_URL = "user_avatar_url"
         const val KEY_USER_ROLE = "user_role"
+        const val KEY_WEEKLY_GOAL = "weekly_goal"
 
         fun createPreferences(context: Context): SharedPreferences {
             return runCatching {

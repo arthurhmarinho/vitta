@@ -1,10 +1,12 @@
 package com.vitta.app.data.remote
 
+import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface VittaApi {
@@ -28,6 +30,12 @@ interface VittaApi {
     suspend fun getStudents(
         @Query("status") status: String = "active"
     ): Response<ApiResponse<StudentsData>>
+
+    @PATCH("api/v1/students/{studentId}")
+    suspend fun updateStudent(
+        @Path("studentId") studentId: String,
+        @Body request: UpdateWeeklyGoalRequest
+    ): Response<ApiResponse<JsonElement>>
 
     @GET("api/v1/invites")
     suspend fun getInvites(): Response<ApiResponse<InvitesData>>

@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 fun TodayWorkoutScreen(
     repository: WorkoutRepository,
     weightUnit: WeightUnit,
-    weeklyGoal: Int,
+    weeklyGoal: Int?,
     onStartSession: (String) -> Unit,
     onOpenProfile: () -> Unit
 ) {
@@ -342,8 +342,7 @@ fun TodayWorkoutScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Card minimalista hairline de meta semanal
-            val goal = weeklyGoal.coerceIn(1, 7)
-            val progressFraction = (weeklyCompleted.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
+            val goal = weeklyGoal?.coerceIn(1, 7)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -357,7 +356,11 @@ fun TodayWorkoutScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Semana · $weeklyCompleted de $goal",
+                            text = when {
+                                goal != null -> "Semana · $weeklyCompleted de $goal"
+                                weeklyCompleted == 1 -> "Semana · 1 treino"
+                                else -> "Semana · $weeklyCompleted treinos"
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colorScheme.onSurface
                         )
@@ -369,16 +372,24 @@ fun TodayWorkoutScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    LinearProgressIndicator(
-                        progress = { progressFraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = colorScheme.primary,
-                        trackColor = colorScheme.surfaceVariant
-                    )
+                    if (goal != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = { (weeklyCompleted.toFloat() / goal).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = colorScheme.primary,
+                            trackColor = colorScheme.surfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Definido pelo seu coach",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
