@@ -156,7 +156,64 @@ export default function LandingPage() {
               </span>
             </a>
           </section>
+
+          <section className="space-y-5 border-t border-vitta-mono/15 pt-12">
+            <h2 className="text-sm font-semibold tracking-tight text-vitta-paper">
+              Como funciona
+            </h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-xl border border-vitta-mono/15 bg-black/20 p-5">
+                <p className="font-mono text-xs text-vitta-orange">01</p>
+                <h3 className="mt-2 text-sm font-semibold text-vitta-paper">
+                  Coach na Web ou celular
+                </h3>
+                <p className="mt-1.5 text-sm leading-[1.5] text-vitta-mono">
+                  Gere um código de convite, monte o treino com metas de carga e PSE e acompanhe quem precisa de atenção.
+                </p>
+              </div>
+              <div className="rounded-xl border border-vitta-mono/15 bg-black/20 p-5">
+                <p className="font-mono text-xs text-vitta-volt">02</p>
+                <h3 className="mt-2 text-sm font-semibold text-vitta-paper">
+                  Aluno offline no Android
+                </h3>
+                <p className="mt-1.5 text-sm leading-[1.5] text-vitta-mono">
+                  Registre carga, repetições, PSE 1–10 e alertas de dor entre séries mesmo sem sinal na academia.
+                </p>
+              </div>
+              <div className="rounded-xl border border-vitta-mono/15 bg-black/20 p-5">
+                <p className="font-mono text-xs text-vitta-blue">03</p>
+                <h3 className="mt-2 text-sm font-semibold text-vitta-paper">
+                  Evolução Carga × PSE + selo
+                </h3>
+                <p className="mt-1.5 text-sm leading-[1.5] text-vitta-mono">
+                  Sincronização automática alimenta gráficos de progressão, caderno por exercício e um selo único ao concluir.
+                </p>
+              </div>
+            </div>
+          </section>
         </main>
+
+        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-vitta-mono/15 pt-6 text-xs text-vitta-mono">
+          <span>Vitta · Treino é código aberto.</span>
+          <div className="flex items-center gap-4 font-mono">
+            <a
+              href="https://github.com/arthurhmarinho/vitta"
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-vitta-paper"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://github.com/arthurhmarinho/vitta/blob/main/LICENSE"
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-vitta-paper"
+            >
+              MIT License
+            </a>
+          </div>
+        </footer>
       </div>
     </div>
   );
