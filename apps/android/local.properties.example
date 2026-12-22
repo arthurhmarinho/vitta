@@ -1,4 +1,10 @@
 sdk.dir=/home/arthur/Android/Sdk
 VITTA_SUPABASE_URL=https://seu-projeto.supabase.co
 VITTA_SUPABASE_ANON_KEY=sua-anon-key-aqui
-VITTA_API_BASE_URL=https://seu-app.vercel.app
+VITTA_API_BASE_URL=https://vittatreino.vercel.app
+
+# Assinatura opcional para build de release (./gradlew assembleRelease)
+# VITTA_KEYSTORE_PATH=vitta-release.jks
+# VITTA_KEYSTORE_PASSWORD=troque-por-senha-forte
+# VITTA_KEY_ALIAS=vitta
+# VITTA_KEY_PASSWORD=troque-por-senha-forte
