@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.TitleWithAvatar
 import com.vitta.app.ui.components.LoadRpeLineChart
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.ConsistencyGrid
@@ -55,6 +56,7 @@ fun StudentProgressScreen(
     weeklyGoal: Int,
     isDarkTheme: Boolean,
     onGoToToday: () -> Unit,
+    onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -101,11 +103,7 @@ fun StudentProgressScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Progresso",
-            style = MaterialTheme.typography.displaySmall,
-            color = colorScheme.onBackground
-        )
+        TitleWithAvatar("Progresso", repository, onNavigateToProfile)
 
         if (notebooks.isEmpty()) {
             Surface(

@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,7 +38,8 @@ fun UserAvatar(
         modifier
             .size(maxOf(size, 48.dp))
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Abrir perfil" }
     } else {
         modifier.size(size)
     }
@@ -55,7 +59,8 @@ fun UserAvatar(
             if (!avatarUrl.isNullOrBlank()) {
                 SubcomposeAsyncImage(
                     model = avatarUrl,
-                    contentDescription = name ?: "Perfil",
+                    // Clicável: quem descreve é o botão.
+                    contentDescription = if (onClick != null) null else name ?: "Perfil",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     error = {
