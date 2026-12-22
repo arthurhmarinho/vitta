@@ -141,7 +141,7 @@ fun LoginScreen(
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(
-                text = "Ainda não tem conta? Criar conta de aluno",
+                text = "Ainda não tem conta? Criar conta",
                 color = VittaColors.Ink,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
             )
@@ -158,6 +158,7 @@ fun SignupScreen(
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf("student") }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
@@ -165,8 +166,44 @@ fun SignupScreen(
 
     AuthContainer(
         title = "Criar conta",
-        subtitle = "Conta de aluno — conecte-se ao seu coach depois."
+        subtitle = if (selectedRole == "coach") {
+            "Conta de coach — acompanhe sua turma e envie treinos."
+        } else {
+            "Conta de aluno — conecte-se ao seu coach depois."
+        }
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("student" to "Sou Aluno", "coach" to "Sou Coach").forEach { (roleKey, label) ->
+                val selected = selectedRole == roleKey
+                Surface(
+                    onClick = {
+                        selectedRole = roleKey
+                        errorMessage = null
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) {
+                        if (roleKey == "coach") VittaColors.Blue else VittaColors.Ink
+                    } else {
+                        VittaColors.Paper
+                    }
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) VittaColors.Paper else VittaColors.Ink,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .padding(vertical = 10.dp)
+                            .fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
         OutlinedTextField(
             value = fullName,
             onValueChange = {
@@ -247,7 +284,7 @@ fun SignupScreen(
                 errorMessage = null
                 infoMessage = null
                 scope.launch {
-                    val result = repository.signUp(fullName, email, password)
+                    val result = repository.signUp(fullName, email, password, role = selectedRole)
                     isLoading = false
                     result.onSuccess { message ->
                         if (message == null) {
@@ -266,7 +303,7 @@ fun SignupScreen(
                 .height(54.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = VittaColors.Ink,
+                containerColor = if (selectedRole == "coach") VittaColors.Blue else VittaColors.Ink,
                 contentColor = VittaColors.Paper
             )
         ) {
@@ -277,7 +314,10 @@ fun SignupScreen(
                     color = VittaColors.Paper
                 )
             } else {
-                Text("Criar conta de aluno", fontWeight = FontWeight.Bold)
+                Text(
+                    if (selectedRole == "coach") "Criar conta de coach" else "Criar conta de aluno",
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 

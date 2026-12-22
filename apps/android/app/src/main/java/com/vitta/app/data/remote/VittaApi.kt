@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 interface VittaApi {
     @GET("api/v1/me")
@@ -12,10 +13,39 @@ interface VittaApi {
     @GET("api/v1/workouts")
     suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>>
 
+    @POST("api/v1/workouts")
+    suspend fun createWorkout(
+        @Body request: CreateWorkoutRequest
+    ): Response<ApiResponse<SingleWorkoutData>>
+
+    @GET("api/v1/students")
+    suspend fun getStudents(
+        @Query("status") status: String = "active"
+    ): Response<ApiResponse<StudentsData>>
+
+    @GET("api/v1/invites")
+    suspend fun getInvites(): Response<ApiResponse<InvitesData>>
+
+    @POST("api/v1/invites")
+    suspend fun createInvite(
+        @Body request: CreateInviteRequest = CreateInviteRequest()
+    ): Response<ApiResponse<InviteData>>
+
     @POST("api/v1/invites/redeem")
     suspend fun redeemInvite(
         @Body request: RedeemInviteRequest
     ): Response<ApiResponse<RedeemInviteData>>
+
+    @GET("api/v1/exercises")
+    suspend fun getExercises(
+        @Query("q") query: String? = null
+    ): Response<ApiResponse<ExercisesData>>
+
+    @GET("api/v1/progress")
+    suspend fun getProgress(
+        @Query("student_id") studentId: String,
+        @Query("weeks") weeks: Int = 8
+    ): Response<ApiResponse<ProgressData>>
 
     @POST("api/v1/sessions/sync")
     suspend fun syncSessions(

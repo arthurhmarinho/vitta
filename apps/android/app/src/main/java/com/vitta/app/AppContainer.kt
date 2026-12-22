@@ -4,6 +4,7 @@ import android.content.Context
 import com.vitta.app.data.local.VittaDatabase
 import com.vitta.app.data.remote.EncryptedTokenStorage
 import com.vitta.app.data.remote.NetworkClientFactory
+import com.vitta.app.data.repository.CoachRepository
 import com.vitta.app.data.repository.WorkoutRepository
 
 class AppContainer(context: Context) {
@@ -18,4 +19,5 @@ class AppContainer(context: Context) {
         vittaApi = vittaApi,
         tokenStorage = tokenStorage
     )
+    val coachRepository = CoachRepository(vittaApi = vittaApi)
 }

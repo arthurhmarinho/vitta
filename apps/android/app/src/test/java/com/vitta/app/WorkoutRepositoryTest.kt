@@ -9,14 +9,22 @@ import com.vitta.app.data.local.SyncStatus
 import com.vitta.app.data.local.WorkoutDao
 import com.vitta.app.data.remote.ApiResponse
 import com.vitta.app.data.remote.AuthSessionResponse
+import com.vitta.app.data.remote.CreateInviteRequest
+import com.vitta.app.data.remote.CreateWorkoutRequest
 import com.vitta.app.data.remote.ExerciseSummaryDto
+import com.vitta.app.data.remote.ExercisesData
+import com.vitta.app.data.remote.InviteData
+import com.vitta.app.data.remote.InvitesData
 import com.vitta.app.data.remote.MeData
 import com.vitta.app.data.remote.ProfileSummaryDto
+import com.vitta.app.data.remote.ProgressData
 import com.vitta.app.data.remote.RedeemInviteData
 import com.vitta.app.data.remote.RedeemInviteRequest
 import com.vitta.app.data.remote.RefreshTokenRequest
 import com.vitta.app.data.remote.SignInRequest
 import com.vitta.app.data.remote.SignUpRequest
+import com.vitta.app.data.remote.SingleWorkoutData
+import com.vitta.app.data.remote.StudentsData
 import com.vitta.app.data.remote.SupabaseAuthApi
 import com.vitta.app.data.remote.SyncSessionsData
 import com.vitta.app.data.remote.SyncSessionsRequest
@@ -199,31 +207,39 @@ private class FakeTokenStorage : TokenStorage {
     private var userId: String? = "user-1"
     private var email: String? = "aluno@vitta.app"
     private var name: String? = "Aluno"
+    private var role: String? = "student"
 
     override fun getAccessToken() = access
     override fun getRefreshToken() = refresh
     override fun getUserId() = userId
     override fun getUserEmail() = email
     override fun getUserName() = name
+    override fun getUserRole() = role
     override fun saveSession(
         accessToken: String,
         refreshToken: String,
         userId: String?,
         email: String?,
-        fullName: String?
+        fullName: String?,
+        role: String?
     ) {
         access = accessToken
         refresh = refreshToken
         this.userId = userId
         this.email = email
         if (fullName != null) name = fullName
+        if (role != null) this.role = role
     }
     override fun saveUserName(fullName: String) {
         name = fullName
     }
+    override fun saveUserRole(role: String) {
+        this.role = role
+    }
     override fun clear() {
         access = null
         refresh = null
+        role = null
     }
 }
 
@@ -248,7 +264,19 @@ private class FakeVittaApi(
     override suspend fun getMe(): Response<ApiResponse<MeData>> = throw NotImplementedError()
     override suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>> =
         Response.success(ApiResponse(ok = true, data = WorkoutsData()))
+    override suspend fun createWorkout(request: CreateWorkoutRequest): Response<ApiResponse<SingleWorkoutData>> =
+        throw NotImplementedError()
+    override suspend fun getStudents(status: String): Response<ApiResponse<StudentsData>> =
+        throw NotImplementedError()
+    override suspend fun getInvites(): Response<ApiResponse<InvitesData>> =
+        throw NotImplementedError()
+    override suspend fun createInvite(request: CreateInviteRequest): Response<ApiResponse<InviteData>> =
+        throw NotImplementedError()
     override suspend fun redeemInvite(request: RedeemInviteRequest): Response<ApiResponse<RedeemInviteData>> =
+        throw NotImplementedError()
+    override suspend fun getExercises(query: String?): Response<ApiResponse<ExercisesData>> =
+        throw NotImplementedError()
+    override suspend fun getProgress(studentId: String, weeks: Int): Response<ApiResponse<ProgressData>> =
         throw NotImplementedError()
     override suspend fun syncSessions(request: SyncSessionsRequest): Response<ApiResponse<SyncSessionsData>> =
         syncHandler(request)
