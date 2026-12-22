@@ -1,5 +1,6 @@
 package com.vitta.app.util
 
+import com.vitta.app.data.local.WeightUnit
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -36,8 +37,17 @@ object VittaFormatters {
     private val ptBr = Locale("pt", "BR")
     private val dayHeaderFormatter = DateTimeFormatter.ofPattern("EEE dd.MM", ptBr)
 
-    fun formatLoadKg(loadKg: Double): String {
-        val rounded = (loadKg * 100.0).roundToLong() / 100.0
+    fun convertFromKg(loadKg: Double, unit: WeightUnit = WeightUnit.KG): Double {
+        return loadKg * unit.factorFromKg
+    }
+
+    fun convertToKg(value: Double, unit: WeightUnit = WeightUnit.KG): Double {
+        return if (unit == WeightUnit.KG) value else value / unit.factorFromKg
+    }
+
+    fun formatLoadValue(loadKg: Double, unit: WeightUnit = WeightUnit.KG): String {
+        val converted = convertFromKg(loadKg, unit)
+        val rounded = (converted * 100.0).roundToLong() / 100.0
         return if (abs(rounded % 1.0) < 0.001) {
             rounded.toLong().toString()
         } else {
@@ -45,7 +55,16 @@ object VittaFormatters {
         }
     }
 
-    fun formatLoadWithUnit(loadKg: Double): String = "${formatLoadKg(loadKg)} kg"
+    fun formatLoadKg(loadKg: Double): String = formatLoadValue(loadKg, WeightUnit.KG)
+
+    fun formatLoadWithUnit(loadKg: Double, unit: WeightUnit = WeightUnit.KG): String {
+        return "${formatLoadValue(loadKg, unit)} ${unit.label}"
+    }
+
+    fun formatDeltaWithUnit(deltaKg: Double, unit: WeightUnit = WeightUnit.KG): String {
+        val prefix = if (deltaKg > 0.001) "+" else if (deltaKg < -0.001) "-" else ""
+        return "$prefix${formatLoadWithUnit(abs(deltaKg), unit)}"
+    }
 
     fun formatShortDate(date: LocalDate = LocalDate.now()): String {
         return date.format(dayHeaderFormatter).replace(".", "").let {
