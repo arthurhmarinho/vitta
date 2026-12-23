@@ -217,24 +217,23 @@ describe("/api/v1/sessions route handlers", () => {
       updated_at: "2026-12-21T10:45:00.000Z",
     };
 
-    const eqMock = vi.fn().mockResolvedValue({ data: [sessionRow], error: null });
-    const limitMock = vi.fn().mockReturnValue({ eq: eqMock });
-    const orderSessionsMock = vi.fn().mockReturnValue({ limit: limitMock });
-
-    const orderSetsMock = vi.fn().mockResolvedValue({ data: [setRow], error: null });
-    const inSetsMock = vi.fn().mockReturnValue({ order: orderSetsMock });
-
+    const chain = (data: unknown[]) => {
+      const query = {
+        in: vi.fn(() => query),
+        eq: vi.fn(() => query),
+        order: vi.fn(() => query),
+        range: vi.fn(() => query),
+        then: (resolve: (value: unknown) => unknown) =>
+          Promise.resolve({ data, error: null }).then(resolve),
+      };
+      return query;
+    };
+    const sessionsQuery = chain([sessionRow]);
+    const setsQuery = chain([setRow]);
     const supabase = {
-      from: vi.fn((table: string) => {
-        if (table === "workout_sessions") {
-          return {
-            select: vi.fn().mockReturnValue({ order: orderSessionsMock }),
-          };
-        }
-        return {
-          select: vi.fn().mockReturnValue({ in: inSetsMock }),
-        };
-      }),
+      from: vi.fn((table: string) => ({
+        select: () => (table === "workout_sessions" ? sessionsQuery : setsQuery),
+      })),
     };
 
     mockedAuth.mockResolvedValueOnce({
@@ -244,7 +243,7 @@ describe("/api/v1/sessions route handlers", () => {
 
     const res = await GET(
       new Request(
-        `http://localhost/api/v1/sessions?limit=10&student_id=${STUDENT_ID}&include_sets=true`
+        `http://localhost/api/v1/sessions?limit=10&offset=20&student_id=${STUDENT_ID}&include_sets=true`
       )
     );
 
@@ -256,8 +255,8 @@ describe("/api/v1/sessions route handlers", () => {
         sessions: [{ ...sessionRow, sets: [setRow] }],
       },
     });
-    expect(limitMock).toHaveBeenCalledWith(10);
-    expect(eqMock).toHaveBeenCalledWith("student_id", STUDENT_ID);
-    expect(inSetsMock).toHaveBeenCalledWith("session_id", [SESSION_ID]);
+    expect(sessionsQuery.range).toHaveBeenCalledWith(20, 29);
+    expect(sessionsQuery.eq).toHaveBeenCalledWith("student_id", STUDENT_ID);
+    expect(setsQuery.in).toHaveBeenCalledWith("session_id", [SESSION_ID]);
   });
 });

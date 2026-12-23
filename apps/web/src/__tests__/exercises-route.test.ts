@@ -34,6 +34,8 @@ describe("/api/v1/exercises route handlers", () => {
       order: vi.fn().mockReturnThis(),
       ilike: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      maybeSingle: async () => ({ data: { role: "coach" }, error: null }),
       then: (resolve: (value: unknown) => unknown) =>
         Promise.resolve({ data: sample, error: null }).then(resolve),
     };
@@ -53,6 +55,7 @@ describe("/api/v1/exercises route handlers", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.exercises).toEqual(sample);
+    expect(query.or).toHaveBeenCalledWith("coach_id.is.null,coach_id.eq.coach-1");
   });
 
   it("POST returns 403 when user is not coach", async () => {
