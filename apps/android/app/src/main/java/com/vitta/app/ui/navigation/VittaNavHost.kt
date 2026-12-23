@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,8 @@ import androidx.navigation.navArgument
 import com.vitta.app.data.local.UserPreferencesStorage
 import com.vitta.app.data.remote.SupabaseStorageUploader
 import com.vitta.app.data.repository.CoachRepository
+import com.vitta.app.data.repository.ImportRepository
+import com.vitta.app.ui.screens.ImportWorkoutsScreen
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.ui.screens.CoachRosterScreen
 import com.vitta.app.ui.screens.CoachStudentDetailScreen
@@ -67,6 +70,10 @@ object VittaRoutes {
     const val COACH_BUILDER_BASE = "coach_builder"
     const val COACH_STUDENT_DETAIL = "coach_student_detail/{studentId}"
 
+    const val IMPORT = "import"
+    const val COACH_IMPORT = "coach_import/{studentId}"
+
+    fun coachImport(studentId: String) = "coach_import/$studentId"
     fun execute(sessionId: String) = "execute/$sessionId"
     fun complete(sessionId: String) = "complete/$sessionId"
     fun history(sessionId: String) = "history/$sessionId"
@@ -98,6 +105,7 @@ private val coachTabs = listOf(
 fun VittaApp(
     repository: WorkoutRepository,
     coachRepository: CoachRepository,
+    importRepository: ImportRepository,
     preferencesStorage: UserPreferencesStorage,
     avatarUploader: SupabaseStorageUploader,
     isDarkTheme: Boolean
@@ -242,6 +250,7 @@ fun VittaApp(
                     onOpenSession = { sessionId ->
                         navController.navigate(VittaRoutes.history(sessionId))
                     },
+                    onImport = { navController.navigate(VittaRoutes.IMPORT) },
                     onOpenProfile = onNavigateToProfile
                 )
             }
@@ -329,7 +338,37 @@ fun VittaApp(
                 )
             }
 
+            composable(VittaRoutes.IMPORT) {
+                ImportWorkoutsScreen(
+                    importRepository = importRepository,
+                    studentId = null,
+                    studentName = null,
+                    onBack = { navController.popBackStack() },
+                    onDone = {
+                        repository.refreshWorkouts()
+                        navController.popBackStack(VittaRoutes.IMPORT, inclusive = true)
+                    }
+                )
+            }
+
             // Coach routes
+            composable(
+                route = VittaRoutes.COACH_IMPORT,
+                arguments = listOf(navArgument("studentId") { type = NavType.StringType })
+            ) { entry ->
+                val studentId = entry.arguments?.getString("studentId") ?: return@composable
+                val studentName by produceState<String?>(initialValue = null, studentId) {
+                    value = coachRepository.getStudents().getOrNull()
+                        ?.firstOrNull { it.studentId == studentId }?.profile?.fullName
+                }
+                ImportWorkoutsScreen(
+                    importRepository = importRepository,
+                    studentId = studentId,
+                    studentName = studentName,
+                    onBack = { navController.popBackStack() },
+                    onDone = { navController.popBackStack(VittaRoutes.COACH_IMPORT, inclusive = true) }
+                )
+            }
             composable(VittaRoutes.COACH_ROSTER) {
                 CoachRosterScreen(
                     workoutRepository = repository,
@@ -356,7 +395,8 @@ fun VittaApp(
                     onBack = { navController.popBackStack() },
                     onBuildWorkout = { id ->
                         navController.navigate(VittaRoutes.coachBuilder(id))
-                    }
+                    },
+                    onImport = { id -> navController.navigate(VittaRoutes.coachImport(id)) }
                 )
             }
             composable(

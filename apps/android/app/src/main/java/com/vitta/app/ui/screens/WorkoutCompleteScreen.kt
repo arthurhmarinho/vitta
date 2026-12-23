@@ -129,7 +129,8 @@ fun WorkoutCompleteScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "${sets.size} série${if (sets.size == 1) "" else "s"} · $durationMinutes min",
+                        text = "${sets.size} série${if (sets.size == 1) "" else "s"}" +
+                            if (durationMinutes > 0) " · $durationMinutes min" else "",
                         style = MaterialTheme.typography.titleLarge,
                         color = textColor
                     )

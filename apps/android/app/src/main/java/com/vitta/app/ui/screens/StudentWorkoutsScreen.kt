@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ fun StudentWorkoutsScreen(
     weeklyGoal: Int?,
     onStartSession: (String) -> Unit,
     onOpenSession: (String) -> Unit,
+    onImport: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -140,6 +142,13 @@ fun StudentWorkoutsScreen(
                 }
             } else {
                 val sessions = completed.orEmpty()
+                item {
+                    OutlinedButton(
+                        onClick = onImport,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Importar treinos") }
+                }
                 if (sessions.isEmpty()) {
                     item { EmptyText("Nenhum treino concluído ainda.") }
                 }
@@ -255,7 +264,8 @@ private fun DoneSessionCard(session: LocalSessionEntity, setCount: Int, onClick:
     val colorScheme = MaterialTheme.colorScheme
     val details = listOfNotNull(
         formatDayMonth(session.completedAt),
-        "${VittaFormatters.formatDurationMinutes(session.startedAt, session.completedAt)} min",
+        VittaFormatters.formatDurationMinutes(session.startedAt, session.completedAt)
+            .takeIf { it > 0 }?.let { "$it min" },
         "$setCount série${if (setCount == 1) "" else "s"}"
     ).joinToString(" · ")
 

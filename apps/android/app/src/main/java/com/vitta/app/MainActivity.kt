@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 VittaApp(
                     repository = app.container.repository,
                     coachRepository = app.container.coachRepository,
+                    importRepository = app.container.importRepository,
                     preferencesStorage = app.container.preferencesStorage,
                     avatarUploader = app.container.avatarUploader,
                     isDarkTheme = isDark
