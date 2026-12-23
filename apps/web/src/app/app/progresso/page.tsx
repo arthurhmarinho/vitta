@@ -27,6 +27,7 @@ export default async function StudentSelfProgressPage({
     .select("weekly_goal")
     .eq("student_id", user.id)
     .eq("status", "active")
+    .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 

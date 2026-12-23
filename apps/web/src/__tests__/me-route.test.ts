@@ -27,6 +27,7 @@ function makeSelectSupabase(
       const chain = {
         select: () => chain,
         eq: () => chain,
+        order: () => chain,
         limit: () => chain,
         maybeSingle: async () => (table === "coach_students" ? link : result),
       };

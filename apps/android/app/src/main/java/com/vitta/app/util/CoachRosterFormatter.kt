@@ -29,7 +29,7 @@ object CoachRosterFormatter {
             return if (alertStatus == "idle") "Sem treinos ainda" else "Recém-chegado"
         }
 
-        val lastInstant = runCatching { Instant.parse(lastSessionIso) }.getOrNull()
+        val lastInstant = VittaFormatters.parseInstant(lastSessionIso)
             ?: return if (alertStatus == "idle") "Parado" else "Em dia"
 
         val days = Duration.between(lastInstant, now).toDays().coerceAtLeast(0)

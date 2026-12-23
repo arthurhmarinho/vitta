@@ -580,6 +580,11 @@ private class FakeSessionDao : SessionDao {
     override suspend fun upsertSet(set: LocalSetEntity) {
         sets.value = sets.value.filterNot { it.id == set.id } + set
     }
+    override suspend fun deleteUnsyncedSession(id: String) {
+        val removed = sessions.value.filter { it.id == id && it.syncStatus != SyncStatus.SYNCED }
+        sessions.value = sessions.value - removed.toSet()
+        sets.value = sets.value.filterNot { set -> removed.any { it.id == set.sessionId } }
+    }
     override suspend fun clearAllSessions() {
         sessions.value = emptyList()
         sets.value = emptyList()

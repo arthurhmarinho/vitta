@@ -75,6 +75,19 @@ class CoachRosterFormatterTest {
     }
 
     @Test
+    fun formatsServerOffsetDates() {
+        assertEquals(
+            "treinou ontem",
+            CoachRosterFormatter.formatRelativeSession(
+                "2026-12-20T10:00:00+00:00",
+                alertStatus = "ok",
+                latestPainNote = null,
+                now = java.time.Instant.parse("2026-12-21T12:00:00Z")
+            )
+        )
+    }
+
+    @Test
     fun clampsWeeklyProgressToSafeBounds() {
         assertEquals(3 to 4, CoachRosterFormatter.clampedWeeklyProgress(3, 4))
         assertEquals(4 to 4, CoachRosterFormatter.clampedWeeklyProgress(9, 4))

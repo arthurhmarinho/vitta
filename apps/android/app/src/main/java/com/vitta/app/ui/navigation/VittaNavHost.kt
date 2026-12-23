@@ -324,7 +324,8 @@ fun VittaApp(
                     repository = repository,
                     sessionId = sessionId,
                     onDone = { navController.popBackStack(VittaRoutes.HISTORY, inclusive = true) },
-                    doneLabel = "Voltar"
+                    doneLabel = "Voltar",
+                    fromHistory = true
                 )
             }
 

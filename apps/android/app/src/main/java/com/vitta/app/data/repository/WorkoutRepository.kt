@@ -316,6 +316,8 @@ class WorkoutRepository(
         return session
     }
 
+    suspend fun discardSession(id: String) = sessionDao.deleteUnsyncedSession(id)
+
     suspend fun getSessionSummary(sessionId: String): SessionSummary? {
         val session = sessionDao.getSessionById(sessionId) ?: return null
         val sets = sessionDao.getSetsForSession(sessionId)

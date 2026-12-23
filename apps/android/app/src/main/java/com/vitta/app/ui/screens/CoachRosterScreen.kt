@@ -62,6 +62,7 @@ import com.vitta.app.ui.components.UserAvatar
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.CoachRosterFormatter
 import kotlinx.coroutines.launch
+import com.vitta.app.util.VittaFormatters
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -388,9 +389,8 @@ fun CoachRosterScreen(
                 }
 
                 val activeInvites = invites.filter { invite ->
-                    val notExpired = runCatching {
-                        Instant.parse(invite.expiresAt).isAfter(Instant.now())
-                    }.getOrDefault(false)
+                    val notExpired =
+                        VittaFormatters.parseInstant(invite.expiresAt)?.isAfter(Instant.now()) == true
                     notExpired && invite.usesCount < invite.maxUses
                 }
                 if (isLoadingInvites) {

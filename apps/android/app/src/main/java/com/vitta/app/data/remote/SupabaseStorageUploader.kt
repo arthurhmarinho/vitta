@@ -3,6 +3,8 @@ package com.vitta.app.data.remote
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
@@ -108,17 +110,25 @@ class SupabaseStorageUploader(
             }
         }
 
+        // JPEG não tem transparência: sem fundo branco o PNG transparente fica preto.
+        val flat = Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888)
+        Canvas(flat).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(upright, 0f, 0f, null)
+        }
+        upright.recycle()
+
         return try {
             var quality = 80
             val output = ByteArrayOutputStream()
             do {
                 output.reset()
-                upright.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                flat.compress(Bitmap.CompressFormat.JPEG, quality, output)
                 quality -= 10
             } while (output.size() > MAX_BYTES && quality >= 40)
             output.toByteArray()
         } finally {
-            upright.recycle()
+            flat.recycle()
         }
     }
 

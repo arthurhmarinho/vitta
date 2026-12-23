@@ -27,6 +27,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.SyncStatus
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.DiscardWorkoutButton
 import com.vitta.app.util.SealGeometry
 import com.vitta.app.util.SealShareHelper
 import com.vitta.app.util.SealSpec
@@ -52,9 +55,12 @@ fun WorkoutCompleteScreen(
     repository: WorkoutRepository,
     sessionId: String,
     onDone: () -> Unit,
-    doneLabel: String = "Voltar ao início"
+    doneLabel: String = "Voltar ao início",
+    fromHistory: Boolean = false
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var canDiscard by remember { mutableStateOf(false) }
     var workoutTitle by remember { mutableStateOf("Treino concluído") }
     var durationMinutes by remember { mutableIntStateOf(0) }
     var syncStatus by remember { mutableStateOf(SyncStatus.PENDING) }
@@ -70,6 +76,7 @@ fun WorkoutCompleteScreen(
                 summary.session.completedAt
             )
             syncStatus = summary.session.syncStatus
+            canDiscard = fromHistory && summary.sets.isEmpty() && syncStatus != SyncStatus.SYNCED
         }
     }
 
@@ -193,6 +200,18 @@ fun WorkoutCompleteScreen(
                 Text(
                     text = doneLabel,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+
+            if (canDiscard) {
+                DiscardWorkoutButton(
+                    onDiscard = {
+                        scope.launch {
+                            repository.discardSession(sessionId)
+                            onDone()
+                        }
+                    },
+                    color = textColor
                 )
             }
         }
