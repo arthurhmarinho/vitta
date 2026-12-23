@@ -12,7 +12,7 @@ type StudentProgressClientProps = {
   basePath: string;
 };
 
-const WEEK_OPTIONS = [4, 8, 12] as const;
+const WEEK_OPTIONS = [4, 8, 12, 520] as const;
 
 function formatKg(value: number): string {
   return `${value.toFixed(1).replace(".", ",")} kg`;
@@ -53,7 +53,7 @@ export function StudentProgressClient({
     ? selectedExercise.series.map((point) => ({
         label: point.date_label,
         loadKg: point.max_load_kg,
-        rpe: point.avg_rpe ?? 0,
+        rpe: point.avg_rpe,
       }))
     : [];
 
@@ -103,11 +103,18 @@ export function StudentProgressClient({
                       : "text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
                   }`}
                 >
-                  {w} sem
+                  {w === 520 ? "Tudo" : `${w} sem`}
                 </Link>
               );
             })}
           </div>
+
+          <Link
+            href={isCoach ? `/app/alunos/${progress.student.id}/importar` : "/app/importar"}
+            className="inline-flex h-8 items-center rounded-md border border-[var(--app-border)] bg-[var(--app-surface)] px-3 text-xs font-medium transition-colors hover:bg-[var(--app-surface-muted)]"
+          >
+            Importar treinos
+          </Link>
 
           {isCoach ? (
             <Link
@@ -205,7 +212,7 @@ export function StudentProgressClient({
                                         key={set.set_number}
                                         className="rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 py-0.5 font-mono tabular-nums text-[var(--app-fg)]"
                                       >
-                                        {set.reps}
+                                        {set.reps || "—"}
                                         {set.rpe !== null ? ` · ${set.rpe}` : ""}
                                       </span>
                                     ))}
