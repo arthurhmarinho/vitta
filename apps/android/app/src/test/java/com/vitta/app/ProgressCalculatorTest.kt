@@ -90,6 +90,17 @@ class ProgressCalculatorTest {
     }
 
     @Test
+    fun acceptsServerOffsetFormat() {
+        val notebooks = ProgressCalculator.buildExerciseNotebooks(
+            listOf(session("s1", "2026-12-07T10:00:00+00:00", "2026-12-07T10:45:00+00:00")),
+            listOf(set("a", "s1", "ex-1", 1, 60.0, 10, 7)),
+            listOf(squat),
+            utc
+        )
+        assertEquals("07.12", notebooks[0].entries.first().dateLabel)
+    }
+
+    @Test
     fun buildExerciseGains_calculatesDeltaAndChronologicalNotebook() {
         val sessions = listOf(
             session("s1", "2026-12-07T10:00:00Z", "2026-12-07T10:45:00Z"),

@@ -3,7 +3,6 @@ package com.vitta.app.util
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
 import com.vitta.app.data.local.LocalSetEntity
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -61,7 +60,7 @@ object ProgressCalculator {
 
     private fun parseLocalDate(iso: String, zoneId: ZoneId): LocalDate? {
         return runCatching {
-            Instant.parse(iso).atZone(zoneId).toLocalDate()
+            VittaFormatters.parseInstant(iso)?.atZone(zoneId)?.toLocalDate()
         }.getOrNull()
     }
 

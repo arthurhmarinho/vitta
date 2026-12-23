@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -29,7 +30,8 @@ interface SessionDao {
     )
     fun observeCompletedCountSince(sinceIso: String): Flow<Int>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // REPLACE apagaria a linha antiga e o CASCADE levaria as séries junto.
+    @Upsert
     suspend fun upsertSession(session: LocalSessionEntity)
 
     @Query("UPDATE local_sessions SET syncStatus = :status WHERE id IN (:ids)")
@@ -58,6 +60,9 @@ interface SessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSet(set: LocalSetEntity)
+
+    @Query("DELETE FROM local_sessions WHERE id = :id AND syncStatus != '${SyncStatus.SYNCED}'")
+    suspend fun deleteUnsyncedSession(id: String)
 
     @Query("DELETE FROM local_sessions")
     suspend fun clearAllSessions()

@@ -58,6 +58,7 @@ import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
+import com.vitta.app.ui.components.DiscardWorkoutButton
 import com.vitta.app.util.RpeScale
 import com.vitta.app.util.VittaFormatters
 import kotlinx.coroutines.launch
@@ -107,6 +108,21 @@ fun WorkoutExecutionScreen(
         else savedSets.filter { it.exerciseId == currentExercise.exerciseId }
     }
     val nextSetNumber = setsForCurrent.size + 1
+
+    val finish: () -> Unit = {
+        scope.launch {
+            val completed = repository.completeSession(
+                sessionId = sessionId,
+                notes = null,
+                painFlag = painFlag,
+                painNote = painNote
+            )
+            if (completed != null) {
+                SessionSyncWorker.enqueue(context)
+                onCompleted(sessionId)
+            }
+        }
+    }
 
     LaunchedEffect(currentExercise?.id) {
         val ex = currentExercise ?: return@LaunchedEffect
@@ -167,6 +183,22 @@ fun WorkoutExecutionScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = colorScheme.onBackground
             )
+            Spacer(modifier = Modifier.height(16.dp))
+            if (savedSets.isNotEmpty()) {
+                Button(
+                    onClick = finish,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Concluir com as séries registradas")
+                }
+            }
+            DiscardWorkoutButton(onDiscard = {
+                scope.launch {
+                    repository.discardSession(sessionId)
+                    onBack()
+                }
+            })
             return@Column
         }
 
@@ -459,18 +491,7 @@ fun WorkoutExecutionScreen(
                     finishError = "Registre pelo menos 1 série antes de concluir o treino."
                     return@Button
                 }
-                scope.launch {
-                    val completed = repository.completeSession(
-                        sessionId = sessionId,
-                        notes = null,
-                        painFlag = painFlag,
-                        painNote = painNote
-                    )
-                    if (completed != null) {
-                        SessionSyncWorker.enqueue(context)
-                        onCompleted(sessionId)
-                    }
-                }
+                finish()
             },
             modifier = Modifier
                 .fillMaxWidth()

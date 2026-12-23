@@ -87,6 +87,7 @@ fun ProfileScreen(
 
     val preferences by preferencesStorage.preferences.collectAsState()
     val pendingCount by repository.observePendingCount().collectAsState(initial = 0)
+    val activeSession by repository.observeActiveSession().collectAsState(initial = null)
     val isCoach = repository.isCoach()
     val roleAccent = if (isCoach) colorScheme.secondary else colorScheme.primary
 
@@ -550,7 +551,7 @@ fun ProfileScreen(
 
                 TextButton(
                     onClick = {
-                        if (pendingCount > 0) {
+                        if (pendingCount > 0 || activeSession != null) {
                             showLogoutConfirm = true
                         } else {
                             scope.launch {
@@ -586,11 +587,15 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             containerColor = colorScheme.surface,
-            title = { Text("Treinos pendentes", color = colorScheme.onSurface) },
+            title = { Text("Sair da conta?", color = colorScheme.onSurface) },
             text = {
+                val warnings = listOfNotNull(
+                    "Há um treino em andamento, que será apagado.".takeIf { activeSession != null },
+                    ("Você tem $pendingCount treino(s) salvo(s) offline ainda não sincronizado(s). " +
+                        "Se sair agora, esses dados locais serão apagados.").takeIf { pendingCount > 0 }
+                )
                 Text(
-                    "Você tem $pendingCount treino(s) salvo(s) offline ainda não sincronizado(s). " +
-                        "Se sair agora, esses dados locais serão apagados.",
+                    warnings.joinToString("\n\n"),
                     color = colorScheme.onSurfaceVariant
                 )
             },
