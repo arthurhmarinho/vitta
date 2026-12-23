@@ -15,13 +15,14 @@ const isRealDate = (value: string) => {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
+// .default(null): o app Android omite campos nulos no JSON.
 const importSetSchema = z
   .object({
     exercise_id: uuidSchema,
     load_kg: z.number().min(0).max(1000),
     reps: z.number().int().min(0).max(200),
-    rpe: z.number().int().min(1).max(10).nullable(),
-    notes: z.string().trim().max(300).nullable(),
+    rpe: z.number().int().min(1).max(10).nullable().default(null),
+    notes: z.string().trim().max(300).nullable().default(null),
   })
   .strict();
 
@@ -47,7 +48,7 @@ export const importSchema = z
             id: uuidSchema,
             date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "Data inválida."),
             title: z.string().trim().min(1).max(120),
-            workout_id: uuidSchema.nullable(),
+            workout_id: uuidSchema.nullable().default(null),
             sets: z.array(importSetSchema).min(1).max(200),
           })
           .strict()

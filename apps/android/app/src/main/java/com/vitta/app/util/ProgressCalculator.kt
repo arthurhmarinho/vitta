@@ -1,6 +1,6 @@
 package com.vitta.app.util
 
-import com.vitta.app.data.local.CachedWorkoutExerciseEntity
+import com.vitta.app.data.local.CachedExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
 import com.vitta.app.data.local.LocalSetEntity
 import java.time.LocalDate
@@ -92,7 +92,7 @@ object ProgressCalculator {
     fun buildExerciseGains(
         sessions: List<LocalSessionEntity>,
         sets: List<LocalSetEntity>,
-        cachedExercises: List<CachedWorkoutExerciseEntity>
+        cachedExercises: List<CachedExerciseEntity>
     ): List<ExerciseGain> {
         val notebooks = buildExerciseNotebooks(sessions, sets, cachedExercises)
         return notebooks.mapNotNull { notebook ->
@@ -119,14 +119,14 @@ object ProgressCalculator {
     fun buildExerciseNotebooks(
         sessions: List<LocalSessionEntity>,
         sets: List<LocalSetEntity>,
-        cachedExercises: List<CachedWorkoutExerciseEntity>,
+        cachedExercises: List<CachedExerciseEntity>,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): List<ExerciseNotebook> {
         val completedSessions = sessions
             .filter { !it.completedAt.isNullOrBlank() }
             .associateBy { it.id }
 
-        val exerciseMeta = cachedExercises.associateBy { it.exerciseId }
+        val exerciseMeta = cachedExercises.associateBy { it.id }
 
         return sets
             .filter { it.sessionId in completedSessions }
@@ -172,7 +172,7 @@ object ProgressCalculator {
 
                 ExerciseNotebook(
                     exerciseId = exerciseId,
-                    name = meta?.exerciseName ?: "Exercício",
+                    name = meta?.name ?: "Exercício",
                     muscleGroup = meta?.muscleGroup.orEmpty(),
                     entries = entries
                 )

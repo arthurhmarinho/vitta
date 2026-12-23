@@ -1,6 +1,6 @@
 package com.vitta.app
 
-import com.vitta.app.data.local.CachedWorkoutExerciseEntity
+import com.vitta.app.data.local.CachedExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
 import com.vitta.app.data.local.LocalSetEntity
 import com.vitta.app.data.local.SyncStatus
@@ -51,20 +51,7 @@ class ProgressCalculatorTest {
         )
     }
 
-    private val squat = CachedWorkoutExerciseEntity(
-        id = "we-1",
-        workoutId = "w-1",
-        exerciseId = "ex-1",
-        exerciseName = "Agachamento livre",
-        muscleGroup = "Pernas",
-        sortOrder = 0,
-        targetSets = 3,
-        targetReps = 10,
-        targetLoadKg = 60.0,
-        targetRpe = 8,
-        restSeconds = 90,
-        notes = null
-    )
+    private val squat = CachedExerciseEntity(id = "ex-1", name = "Agachamento livre", muscleGroup = "Pernas")
 
     @Test
     fun buildConsistencyGrid_returns28DaysAndIgnoresInProgress() {

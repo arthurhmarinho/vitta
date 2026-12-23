@@ -1,5 +1,10 @@
 package com.vitta.app
 
+import com.vitta.app.data.local.CachedExerciseEntity
+import com.vitta.app.data.remote.ImportPreviewDto
+import com.vitta.app.data.remote.ImportRequestDto
+import com.vitta.app.data.remote.ImportResultDto
+import com.vitta.app.data.remote.PreviewImportRequest
 import com.vitta.app.data.local.CachedWorkoutEntity
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
@@ -300,6 +305,31 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun `pullRemoteSessions baixa todas as paginas e nao regrava na segunda vez`() = runTest {
+        val remote = (1..5).map { n ->
+            RemoteSessionDto(
+                id = "s$n",
+                title = "Importado $n",
+                startedAt = "2025-11-0${n}T12:00:00+00:00",
+                completedAt = "2025-11-0${n}T12:00:00+00:00",
+                sets = listOf(
+                    RemoteSessionSetDto("set-$n", "s$n", "ex", 1, 40.0, 10, 8, null, "2025-11-0${n}T12:00:00+00:00")
+                )
+            )
+        }
+        val offsets = mutableListOf<Int>()
+        val api = FakeVittaApi(pageHandler = { offset ->
+            offsets += offset
+            Response.success(ApiResponse(ok = true, data = SessionsData(remote.drop(offset).take(2))))
+        })
+        val repo = createRepository(FakeWorkoutDao(), FakeSessionDao(), api)
+
+        assertEquals(5, repo.pullRemoteSessions(limit = 2))
+        assertEquals(listOf(0, 2, 4), offsets)
+        assertEquals(0, repo.pullRemoteSessions(limit = 2))
+    }
+
+    @Test
     fun `updateProfile persists name handle and avatar url in token storage`() = runTest {
         val workoutDao = FakeWorkoutDao()
         val sessionDao = FakeSessionDao()
@@ -469,6 +499,7 @@ private class FakeVittaApi(
     private val syncHandler: (SyncSessionsRequest) -> Response<ApiResponse<SyncSessionsData>> = {
         Response.success(ApiResponse(ok = true, data = SyncSessionsData()))
     },
+    private val pageHandler: ((Int) -> Response<ApiResponse<SessionsData>>)? = null,
     private val sessionsHandler: () -> Response<ApiResponse<SessionsData>> = {
         Response.success(ApiResponse(ok = true, data = SessionsData()))
     },
@@ -502,8 +533,14 @@ private class FakeVittaApi(
         throw NotImplementedError()
     override suspend fun getProgress(studentId: String, weeks: Int): Response<ApiResponse<ProgressData>> =
         throw NotImplementedError()
-    override suspend fun getSessions(limit: Int, includeSets: Boolean): Response<ApiResponse<SessionsData>> =
-        sessionsHandler()
+    override suspend fun getSessions(limit: Int, includeSets: Boolean, offset: Int): Response<ApiResponse<SessionsData>> =
+        pageHandler?.invoke(offset) ?: sessionsHandler()
+    override suspend fun previewImport(request: PreviewImportRequest): Response<ApiResponse<ImportPreviewDto>> =
+        throw NotImplementedError()
+    override suspend fun importWorkouts(request: ImportRequestDto): Response<ApiResponse<ImportResultDto>> =
+        throw NotImplementedError()
+    override suspend fun undoImport(importId: String): Response<ApiResponse<JsonElement>> =
+        throw NotImplementedError()
     override suspend fun syncSessions(request: SyncSessionsRequest): Response<ApiResponse<SyncSessionsData>> =
         syncHandler(request)
 }
@@ -519,7 +556,14 @@ private class FakeWorkoutDao : WorkoutDao {
         exercises.map { list -> list.filter { it.workoutId == workoutId } }
     override suspend fun getExercisesForWorkout(workoutId: String) =
         exercises.value.filter { it.workoutId == workoutId }
-    override fun observeAllExercises(): Flow<List<CachedWorkoutExerciseEntity>> = exercises
+    private val names = MutableStateFlow<List<CachedExerciseEntity>>(emptyList())
+    override fun observeExerciseNames(): Flow<List<CachedExerciseEntity>> = names
+    override suspend fun upsertExerciseNames(exercises: List<CachedExerciseEntity>) {
+        names.value = (exercises + names.value).distinctBy { it.id }
+    }
+    override suspend fun clearExerciseNames() {
+        names.value = emptyList()
+    }
     override suspend fun insertWorkouts(workouts: List<CachedWorkoutEntity>) {
         this.workouts.value = workouts
     }

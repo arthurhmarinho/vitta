@@ -5,6 +5,7 @@ import { POST as PREVIEW } from "@/app/api/v1/import/preview/route";
 import { getAuthenticatedClient } from "@/lib/api/auth";
 import { buildImportRequest } from "@/lib/import/build-request";
 import type { ImportPreview } from "@/lib/import/types";
+import { importSchema } from "@/lib/schemas/import";
 
 vi.mock("@/lib/api/auth", () => ({ getAuthenticatedClient: vi.fn() }));
 const mockedAuth = vi.mocked(getAuthenticatedClient);
@@ -165,5 +166,17 @@ describe("buildImportRequest", () => {
     const ignored = buildImportRequest(preview, selected, { a: { type: "ignore" }, b: { type: "ignore" } });
     expect(ignored.body.sessions).toEqual([]);
     expect(buildImportRequest(preview, new Set(), {}).body.sessions).toEqual([]);
+  });
+});
+
+describe("importSchema", () => {
+  it("aceita campos nulos omitidos, como o app Android envia", () => {
+    const parsed = importSchema.parse({
+      import_id: IMPORT,
+      new_exercises: [],
+      sessions: [{ id: SESSION, date: "2025-11-12", title: "A", sets: [{ exercise_id: EXERCISE, load_kg: 1, reps: 1 }] }],
+    });
+    expect(parsed.sessions[0].workout_id).toBeNull();
+    expect(parsed.sessions[0].sets[0].rpe).toBeNull();
   });
 });

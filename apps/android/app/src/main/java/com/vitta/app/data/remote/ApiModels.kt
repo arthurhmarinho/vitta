@@ -393,3 +393,94 @@ data class ProgressAlertDto(
     @SerialName("started_at") val startedAt: String,
     @SerialName("pain_note") val painNote: String? = null
 )
+
+@Serializable
+data class PreviewImportRequest(
+    val text: String,
+    @SerialName("student_id") val studentId: String? = null
+)
+
+@Serializable
+data class ImportSetDto(
+    @SerialName("load_kg") val loadKg: Double,
+    val reps: Int,
+    val rpe: Int? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class ImportPreviewExerciseDto(
+    val key: String,
+    @SerialName("raw_name") val rawName: String,
+    val sets: List<ImportSetDto> = emptyList()
+)
+
+@Serializable
+data class ImportPreviewSessionDto(
+    val id: String,
+    val date: String,
+    val title: String,
+    val sender: String? = null,
+    @SerialName("workout_id") val workoutId: String? = null,
+    val duplicate: Boolean = false,
+    val exercises: List<ImportPreviewExerciseDto> = emptyList()
+)
+
+@Serializable
+data class ImportMatchDto(
+    val key: String,
+    @SerialName("raw_name") val rawName: String,
+    @SerialName("match_id") val matchId: String? = null,
+    @SerialName("suggestion_ids") val suggestionIds: List<String> = emptyList()
+)
+
+@Serializable
+data class ImportIssueDto(val line: Int, val text: String, val reason: String)
+
+@Serializable
+data class ImportPreviewDto(
+    @SerialName("import_id") val importId: String,
+    val sessions: List<ImportPreviewSessionDto> = emptyList(),
+    val exercises: List<ImportMatchDto> = emptyList(),
+    val catalog: List<ExerciseDto> = emptyList(),
+    val issues: List<ImportIssueDto> = emptyList()
+)
+
+@Serializable
+data class NewExerciseDto(
+    val id: String,
+    val name: String,
+    @SerialName("muscle_group") val muscleGroup: String
+)
+
+@Serializable
+data class ImportSetPayload(
+    @SerialName("exercise_id") val exerciseId: String,
+    @SerialName("load_kg") val loadKg: Double,
+    val reps: Int,
+    val rpe: Int? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class ImportSessionPayload(
+    val id: String,
+    val date: String,
+    val title: String,
+    @SerialName("workout_id") val workoutId: String? = null,
+    val sets: List<ImportSetPayload>
+)
+
+@Serializable
+data class ImportRequestDto(
+    @SerialName("import_id") val importId: String,
+    @SerialName("student_id") val studentId: String? = null,
+    @SerialName("new_exercises") val newExercises: List<NewExerciseDto>,
+    val sessions: List<ImportSessionPayload>
+)
+
+@Serializable
+data class ImportResultDto(
+    @SerialName("import_id") val importId: String,
+    val imported: Int
+)

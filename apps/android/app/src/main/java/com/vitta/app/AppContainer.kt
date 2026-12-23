@@ -7,6 +7,7 @@ import com.vitta.app.data.remote.EncryptedTokenStorage
 import com.vitta.app.data.remote.NetworkClientFactory
 import com.vitta.app.data.remote.SupabaseStorageUploader
 import com.vitta.app.data.repository.CoachRepository
+import com.vitta.app.data.repository.ImportRepository
 import com.vitta.app.data.repository.WorkoutRepository
 
 class AppContainer(context: Context) {
@@ -24,4 +25,5 @@ class AppContainer(context: Context) {
         tokenStorage = tokenStorage
     )
     val coachRepository = CoachRepository(vittaApi = vittaApi)
+    val importRepository = ImportRepository(vittaApi = vittaApi)
 }

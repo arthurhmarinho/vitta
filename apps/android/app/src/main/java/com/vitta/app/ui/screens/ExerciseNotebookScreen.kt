@@ -52,7 +52,7 @@ fun ExerciseNotebookScreen(
     val colorScheme = MaterialTheme.colorScheme
     val sessions by repository.observeCompletedSessions().collectAsState(initial = emptyList())
     val sets by repository.observeCompletedSets().collectAsState(initial = emptyList())
-    val cachedExercises by repository.observeAllCachedExercises().collectAsState(initial = emptyList())
+    val cachedExercises by repository.observeExerciseNames().collectAsState(initial = emptyList())
 
     val notebooks = remember(sessions, sets, cachedExercises) {
         ProgressCalculator.buildExerciseNotebooks(sessions, sets, cachedExercises)
@@ -204,7 +204,11 @@ private fun NotebookEntryCard(entry: NotebookEntry, weightUnit: WeightUnit) {
                     ) {
                         val rpePart = set.rpe?.let { " · PSE $it" }.orEmpty()
                         Text(
-                            text = "${VittaFormatters.formatLoadValue(set.loadKg, weightUnit)}×${set.reps}$rpePart",
+                            text = if (set.reps > 0) {
+                                "${VittaFormatters.formatLoadValue(set.loadKg, weightUnit)}×${set.reps}$rpePart"
+                            } else {
+                                "${VittaFormatters.formatLoadWithUnit(set.loadKg, weightUnit)}$rpePart"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)

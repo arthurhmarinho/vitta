@@ -1,5 +1,6 @@
 package com.vitta.app.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +64,8 @@ fun CoachStudentDetailScreen(
     weightUnit: WeightUnit,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
-    onBuildWorkout: (String) -> Unit
+    onBuildWorkout: (String) -> Unit,
+    onImport: (String) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var progress by remember { mutableStateOf<ProgressData?>(null) }
@@ -84,7 +86,7 @@ fun CoachStudentDetailScreen(
                 .onSuccess {
                     progress = progress?.let { it.copy(student = it.student.copy(weeklyGoal = goal)) }
                     goalDraft = null
-                    coachRepository.getStudentProgress(studentId = studentId, weeks = 8)
+                    coachRepository.getStudentProgress(studentId = studentId, weeks = 520)
                         .onSuccess { progress = it }
                         .onFailure { goalError = "Salvo, mas não foi possível atualizar o progresso." }
                 }
@@ -96,7 +98,7 @@ fun CoachStudentDetailScreen(
     LaunchedEffect(studentId) {
         isLoading = true
         errorMessage = null
-        coachRepository.getStudentProgress(studentId = studentId, weeks = 8)
+        coachRepository.getStudentProgress(studentId = studentId, weeks = 520)
             .onSuccess { progress = it }
             .onFailure { errorMessage = it.message ?: "Não foi possível carregar o progresso." }
         isLoading = false
@@ -251,6 +253,16 @@ fun CoachStudentDetailScreen(
                 ) {
                     Text("Montar treino para $firstName", fontWeight = FontWeight.SemiBold)
                 }
+                OutlinedButton(
+                    onClick = { onImport(studentId) },
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Importar treinos", color = colorScheme.onSurface)
+                }
             }
 
             if (data.exercises.isNotEmpty()) {
@@ -347,7 +359,7 @@ fun CoachStudentDetailScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Nenhum treino concluído ainda nas últimas 8 semanas.",
+                            text = "Nenhum treino concluído ainda.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(18.dp)

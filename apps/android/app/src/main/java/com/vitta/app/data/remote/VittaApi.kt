@@ -3,6 +3,7 @@ package com.vitta.app.data.remote
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -64,8 +65,22 @@ interface VittaApi {
     @GET("api/v1/sessions")
     suspend fun getSessions(
         @Query("limit") limit: Int = 50,
-        @Query("include_sets") includeSets: Boolean = true
+        @Query("include_sets") includeSets: Boolean = true,
+        @Query("offset") offset: Int = 0
     ): Response<ApiResponse<SessionsData>>
+
+    @POST("api/v1/import/preview")
+    suspend fun previewImport(
+        @Body request: PreviewImportRequest
+    ): Response<ApiResponse<ImportPreviewDto>>
+
+    @POST("api/v1/import")
+    suspend fun importWorkouts(
+        @Body request: ImportRequestDto
+    ): Response<ApiResponse<ImportResultDto>>
+
+    @DELETE("api/v1/import/{id}")
+    suspend fun undoImport(@Path("id") importId: String): Response<ApiResponse<JsonElement>>
 
     @POST("api/v1/sessions/sync")
     suspend fun syncSessions(

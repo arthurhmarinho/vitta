@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -24,8 +25,14 @@ interface WorkoutDao {
     @Query("SELECT * FROM cached_workout_exercises WHERE workoutId = :workoutId ORDER BY sortOrder ASC")
     suspend fun getExercisesForWorkout(workoutId: String): List<CachedWorkoutExerciseEntity>
 
-    @Query("SELECT * FROM cached_workout_exercises ORDER BY exerciseName ASC")
-    fun observeAllExercises(): Flow<List<CachedWorkoutExerciseEntity>>
+    @Query("SELECT * FROM cached_exercises ORDER BY name ASC")
+    fun observeExerciseNames(): Flow<List<CachedExerciseEntity>>
+
+    @Upsert
+    suspend fun upsertExerciseNames(exercises: List<CachedExerciseEntity>)
+
+    @Query("DELETE FROM cached_exercises")
+    suspend fun clearExerciseNames()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkouts(workouts: List<CachedWorkoutEntity>)

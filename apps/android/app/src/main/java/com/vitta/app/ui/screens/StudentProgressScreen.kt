@@ -62,7 +62,7 @@ fun StudentProgressScreen(
     val colorScheme = MaterialTheme.colorScheme
     val sessions by repository.observeCompletedSessions().collectAsState(initial = emptyList())
     val sets by repository.observeCompletedSets().collectAsState(initial = emptyList())
-    val cachedExercises by repository.observeAllCachedExercises().collectAsState(initial = emptyList())
+    val cachedExercises by repository.observeExerciseNames().collectAsState(initial = emptyList())
 
     val consistency = remember(sessions, weeklyGoal) {
         ProgressCalculator.buildConsistencyGrid(sessions, weeklyGoal = weeklyGoal)
