@@ -64,6 +64,7 @@ export async function GET(request: Request) {
       .select("weekly_goal")
       .eq("student_id", ctx.user.id)
       .eq("status", "active")
+      .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
