@@ -22,6 +22,19 @@ export async function GET(request: Request) {
     .order("muscle_group", { ascending: true })
     .order("name", { ascending: true });
 
+  // O RLS mostra ao coach os exercícios dos alunos; eles não entram na biblioteca.
+  const { data: profile, error: profileError } = await ctx.supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", ctx.user.id)
+    .maybeSingle();
+  if (profileError) {
+    return apiError(500, "PROFILE_FETCH_FAILED", "Não foi possível carregar o perfil.");
+  }
+  if (profile?.role === "coach") {
+    query = query.or(`coach_id.is.null,coach_id.eq.${ctx.user.id}`);
+  }
+
   if (q) {
     query = query.ilike("name", `%${escapeIlike(q)}%`);
   }

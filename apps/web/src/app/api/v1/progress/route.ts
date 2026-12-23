@@ -1,4 +1,5 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
+import { fetchAllRows, fetchSessionSets } from "@/lib/api/paginate";
 import { apiError, ok } from "@/lib/api/response";
 import { buildStudentProgress } from "@/lib/progress";
 import { progressQuerySchema } from "@/lib/schemas/progress";
@@ -115,44 +116,40 @@ export async function GET(request: Request) {
 
   const sinceIso = new Date(Date.now() - weeks * 7 * 86_400_000).toISOString();
 
-  const { data: sessions, error: sessionsError } = await ctx.supabase
-    .from("workout_sessions")
-    .select(
-      "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
-    )
-    .eq("student_id", targetStudentId)
-    .not("completed_at", "is", null)
-    .gte("started_at", sinceIso)
-    .order("started_at", { ascending: true });
+  const { data: sessions, error: sessionsError } = await fetchAllRows<WorkoutSessionRow>((from, to) =>
+    ctx.supabase
+      .from("workout_sessions")
+      .select(
+        "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
+      )
+      .eq("student_id", targetStudentId)
+      .not("completed_at", "is", null)
+      .gte("started_at", sinceIso)
+      .order("started_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   if (sessionsError) {
     return apiError(500, "SESSIONS_FETCH_FAILED", "Não foi possível carregar as sessões.");
   }
 
-  const sessionRows: WorkoutSessionRow[] = sessions ?? [];
+  const sessionRows = sessions;
   let setRows: SessionSetRow[] = [];
   let exerciseRows: Pick<ExerciseRow, "id" | "name" | "muscle_group">[] = [];
 
   if (sessionRows.length > 0) {
     const sessionIds = sessionRows.map((s) => s.id);
-    let setsQuery = ctx.supabase
-      .from("session_sets")
-      .select(
-        "id, session_id, exercise_id, set_number, load_kg, reps, rpe, notes, performed_at, created_at, updated_at"
-      )
-      .in("session_id", sessionIds)
-      .order("set_number", { ascending: true });
-
-    if (exerciseIdFilter) {
-      setsQuery = setsQuery.eq("exercise_id", exerciseIdFilter);
-    }
-
-    const { data: sets, error: setsError } = await setsQuery;
+    const { data: sets, error: setsError } = await fetchSessionSets(
+      ctx.supabase,
+      sessionIds,
+      exerciseIdFilter
+    );
     if (setsError) {
       return apiError(500, "SETS_FETCH_FAILED", "Não foi possível carregar as séries.");
     }
 
-    setRows = sets ?? [];
+    setRows = sets;
     const exerciseIds = Array.from(new Set(setRows.map((s) => s.exercise_id)));
 
     if (exerciseIds.length > 0) {

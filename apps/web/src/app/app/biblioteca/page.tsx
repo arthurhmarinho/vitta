@@ -16,6 +16,7 @@ export default async function CoachExercisesPage() {
   const { data: exercises } = await supabase
     .from("exercises")
     .select("id, coach_id, name, muscle_group, equipment, notes, created_at, updated_at")
+    .or(`coach_id.is.null,coach_id.eq.${user.id}`)
     .order("muscle_group", { ascending: true })
     .order("name", { ascending: true });
 

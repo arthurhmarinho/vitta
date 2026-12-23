@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 export type LoadRpePoint = {
   label: string;
   loadKg: number;
-  rpe: number;
+  rpe: number | null;
 };
 
 type LoadRpeChartProps = {
@@ -37,8 +37,8 @@ function formatWeight(value: number, unit: "kg" | "lb"): string {
   return `${value.toFixed(1).replace(".", ",")} kg`;
 }
 
-function formatRpe(value: number): string {
-  return value.toFixed(1).replace(".", ",");
+function formatRpe(value: number | null): string {
+  return value === null ? "—" : value.toFixed(1).replace(".", ",");
 }
 
 function buildPolyline(coords: Array<{ x: number; y: number }>): string {
@@ -104,11 +104,13 @@ export function LoadRpeChart({
   });
 
   const rpeCoords = points.map((pt, index) => {
-    const clampedRpe = Math.min(Math.max(pt.rpe, rpeMin), rpeMax);
+    const clampedRpe = Math.min(Math.max(pt.rpe ?? rpeMin, rpeMin), rpeMax);
     const x = PAD_LEFT + (points.length > 1 ? index * stepX : PLOT_WIDTH / 2);
     const y = PAD_TOP + PLOT_HEIGHT - ((clampedRpe - rpeMin) / rpeSpan) * PLOT_HEIGHT;
     return { x, y, value: pt.rpe };
   });
+  // Com o histórico importado são muitos pontos: rotula só alguns.
+  const labelEvery = Math.ceil(points.length / 12);
 
   const gridTicks = [0, 0.5, 1];
   const activeLoadCoord = loadCoords[safeIndex];
@@ -259,14 +261,14 @@ export function LoadRpeChart({
               strokeDasharray="4 4"
               strokeLinejoin="round"
               strokeLinecap="round"
-              points={buildPolyline(rpeCoords)}
+              points={buildPolyline(rpeCoords.filter((pt) => pt.value !== null))}
             />
           ) : null}
 
           {showRpe
-            ? rpeCoords.map((pt, index) => (
+            ? rpeCoords.map((pt, index) => pt.value === null ? null : (
                 <rect
-                  key={`rpe-${points[index].label}`}
+                  key={`rpe-${index}`}
                   x={pt.x - (index === safeIndex ? 3.5 : 2.5)}
                   y={pt.y - (index === safeIndex ? 3.5 : 2.5)}
                   width={index === safeIndex ? 7 : 5}
@@ -281,7 +283,7 @@ export function LoadRpeChart({
             const isSelected = index === safeIndex;
             return (
               <circle
-                key={`load-${points[index].label}`}
+                key={`load-${index}`}
                 cx={pt.x}
                 cy={pt.y}
                 r={isSelected ? 4.5 : 3.5}
@@ -296,9 +298,10 @@ export function LoadRpeChart({
 
           {loadCoords.map((pt, index) => {
             const isSelected = index === safeIndex;
+            if ((points.length - 1 - index) % labelEvery !== 0) return null;
             return (
               <text
-                key={`x-${points[index].label}`}
+                key={`x-${index}`}
                 x={pt.x}
                 y={SVG_HEIGHT - 8}
                 textAnchor="middle"
@@ -318,7 +321,7 @@ export function LoadRpeChart({
             const item = points[index];
             return (
               <g
-                key={`hit-${item.label}`}
+                key={`hit-${index}`}
                 role="button"
                 tabIndex={0}
                 aria-label={`${item.label}: ${formatWeight(toUnit(item.loadKg, unit), unit)}, PSE ${formatRpe(item.rpe)}`}

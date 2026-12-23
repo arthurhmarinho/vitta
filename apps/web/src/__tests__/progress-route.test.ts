@@ -15,6 +15,16 @@ const SESSION_1 = "44444444-4444-4444-8444-444444444444";
 const SESSION_2 = "55555555-5555-4555-8555-555555555555";
 const EXERCISE_ID = "66666666-6666-4666-8666-666666666666";
 
+/** order() e range() encadeiam; o resultado sai no await. */
+function chain(result: unknown) {
+  const query = {
+    order: () => query,
+    range: () => query,
+    then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
+  };
+  return query;
+}
+
 describe("GET /api/v1/progress", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -215,8 +225,7 @@ describe("GET /api/v1/progress", () => {
             select: () => ({
               eq: () => ({
                 not: () => ({
-                  gte: () => ({
-                    order: async () => ({
+                  gte: () => chain({
                       data: [
                         {
                           id: SESSION_1,
@@ -246,7 +255,6 @@ describe("GET /api/v1/progress", () => {
                         },
                       ],
                       error: null,
-                    }),
                   }),
                 }),
               }),
@@ -256,8 +264,7 @@ describe("GET /api/v1/progress", () => {
         if (table === "session_sets") {
           return {
             select: () => ({
-              in: () => ({
-                order: async () => ({
+              in: () => chain({
                   data: [
                     {
                       id: "s1",
@@ -287,7 +294,6 @@ describe("GET /api/v1/progress", () => {
                     },
                   ],
                   error: null,
-                }),
               }),
             }),
           };

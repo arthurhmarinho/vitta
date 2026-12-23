@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllRows, fetchSessionSets } from "@/lib/api/paginate";
 import {
   buildStudentProgress,
   type ProgressStudentInfo,
@@ -14,7 +15,7 @@ import type {
 export function parseWeeksParam(raw: string | string[] | undefined): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   const parsed = Number(value);
-  if (parsed === 4 || parsed === 8 || parsed === 12) return parsed;
+  if (parsed === 4 || parsed === 8 || parsed === 12 || parsed === 520) return parsed;
   return 8;
 }
 
@@ -25,39 +26,37 @@ export async function loadStudentProgress(
 ): Promise<{ data: StudentProgressData | null; error: string | null }> {
   const sinceIso = new Date(Date.now() - weeks * 7 * 86_400_000).toISOString();
 
-  const { data: sessions, error: sessionsError } = await supabase
-    .from("workout_sessions")
-    .select(
-      "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
-    )
-    .eq("student_id", student.id)
-    .not("completed_at", "is", null)
-    .gte("started_at", sinceIso)
-    .order("started_at", { ascending: true });
+  const { data: sessions, error: sessionsError } = await fetchAllRows<WorkoutSessionRow>((from, to) =>
+    supabase
+      .from("workout_sessions")
+      .select(
+        "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
+      )
+      .eq("student_id", student.id)
+      .not("completed_at", "is", null)
+      .gte("started_at", sinceIso)
+      .order("started_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   if (sessionsError) {
     return { data: null, error: "Não foi possível carregar as sessões." };
   }
 
-  const sessionRows: WorkoutSessionRow[] = sessions ?? [];
+  const sessionRows = sessions;
   let setRows: SessionSetRow[] = [];
   let exerciseRows: Pick<ExerciseRow, "id" | "name" | "muscle_group">[] = [];
 
   if (sessionRows.length > 0) {
     const sessionIds = sessionRows.map((s) => s.id);
-    const { data: sets, error: setsError } = await supabase
-      .from("session_sets")
-      .select(
-        "id, session_id, exercise_id, set_number, load_kg, reps, rpe, notes, performed_at, created_at, updated_at"
-      )
-      .in("session_id", sessionIds)
-      .order("set_number", { ascending: true });
+    const { data: sets, error: setsError } = await fetchSessionSets(supabase, sessionIds);
 
     if (setsError) {
       return { data: null, error: "Não foi possível carregar as séries." };
     }
 
-    setRows = sets ?? [];
+    setRows = sets;
     const exerciseIds = Array.from(new Set(setRows.map((s) => s.exercise_id)));
 
     if (exerciseIds.length > 0) {

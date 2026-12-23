@@ -1,4 +1,5 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
+import { fetchSessionSets } from "@/lib/api/paginate";
 import { apiError, ok } from "@/lib/api/response";
 import { listSessionsQuerySchema } from "@/lib/schemas/sessions";
 import type { SessionSetRow, WorkoutSessionRow } from "@/lib/supabase/types";
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
     limit: url.searchParams.get("limit") ?? undefined,
     student_id: url.searchParams.get("student_id") ?? undefined,
     include_sets: url.searchParams.get("include_sets") ?? undefined,
+    offset: url.searchParams.get("offset") ?? undefined,
   });
 
   if (!parsedQuery.success) {
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const { limit, student_id: studentId, include_sets: includeSets } = parsedQuery.data;
+  const { limit, offset, student_id: studentId, include_sets: includeSets } = parsedQuery.data;
 
   let query = ctx.supabase
     .from("workout_sessions")
@@ -37,7 +39,8 @@ export async function GET(request: Request) {
       "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
     )
     .order("started_at", { ascending: false })
-    .limit(limit);
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1);
 
   if (studentId) {
     query = query.eq("student_id", studentId);
@@ -54,20 +57,14 @@ export async function GET(request: Request) {
   }
 
   const sessionIds = rows.map((session) => session.id);
-  const { data: sets, error: setsError } = await ctx.supabase
-    .from("session_sets")
-    .select(
-      "id, session_id, exercise_id, set_number, load_kg, reps, rpe, notes, performed_at, created_at, updated_at"
-    )
-    .in("session_id", sessionIds)
-    .order("set_number", { ascending: true });
+  const { data: sets, error: setsError } = await fetchSessionSets(ctx.supabase, sessionIds);
 
   if (setsError) {
     return apiError(500, "SETS_FETCH_FAILED", "Não foi possível carregar as séries das sessões.");
   }
 
   const setsBySession = new Map<string, SessionSetRow[]>();
-  for (const set of sets ?? []) {
+  for (const set of sets) {
     const list = setsBySession.get(set.session_id) ?? [];
     list.push(set);
     setsBySession.set(set.session_id, list);
