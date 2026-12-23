@@ -1,5 +1,6 @@
 package com.vitta.app.data.repository
 
+import com.vitta.app.data.local.CachedExerciseEntity
 import com.vitta.app.data.local.CachedWorkoutEntity
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
@@ -80,8 +81,8 @@ class WorkoutRepository(
     fun observeCompletedSets(): Flow<List<LocalSetEntity>> =
         sessionDao.observeCompletedSets()
 
-    fun observeAllCachedExercises(): Flow<List<CachedWorkoutExerciseEntity>> =
-        workoutDao.observeAllExercises()
+    fun observeExerciseNames(): Flow<List<CachedExerciseEntity>> =
+        workoutDao.observeExerciseNames()
 
     fun isLoggedIn(): Boolean = tokenStorage.hasSession()
 
@@ -161,6 +162,7 @@ class WorkoutRepository(
         tokenStorage.clear()
         _weeklyGoal.value = null
         workoutDao.replaceAll(emptyList(), emptyList())
+        workoutDao.clearExerciseNames()
         sessionDao.clearAllSessions()
     }
 
@@ -231,16 +233,36 @@ class WorkoutRepository(
         }
         val (workouts, exercises) = mapWorkoutsToEntities(payload.data.workouts)
         workoutDao.replaceAll(workouts, exercises)
+        cacheExerciseNames(payload.data.workouts)
         runCatching { pullRemoteSessions() }
         workouts
     }
 
+    /** Só acrescenta: um exercício importado continua com nome depois que o treino sai da lista. */
+    private suspend fun cacheExerciseNames(workouts: List<WorkoutDto>) {
+        val fromWorkouts = workouts.flatMap { it.exercises }.mapNotNull { item ->
+            item.exercise?.let { CachedExerciseEntity(item.exerciseId, it.name, it.muscleGroup) }
+        }
+        val fromLibrary = runCatching { vittaApi.getExercises().body()?.data?.exercises }
+            .getOrNull().orEmpty()
+            .map { CachedExerciseEntity(it.id, it.name, it.muscleGroup) }
+        workoutDao.upsertExerciseNames(fromWorkouts + fromLibrary)
+    }
+
     suspend fun pullRemoteSessions(limit: Int = 50): Int {
-        val response = vittaApi.getSessions(limit = limit, includeSets = true)
-        if (!response.isSuccessful) return 0
-        val payload = response.body() ?: return 0
-        if (!payload.ok || payload.data == null) return 0
-        return mergeRemoteSessions(payload.data.sessions)
+        var offset = 0
+        var imported = 0
+        val seen = mutableSetOf<String>()
+        while (true) {
+            val response = vittaApi.getSessions(limit = limit, includeSets = true, offset = offset)
+            val payload = response.body()
+            if (!response.isSuccessful || payload?.ok != true || payload.data == null) return imported
+            val page = payload.data.sessions
+            imported += mergeRemoteSessions(page)
+            // Página repetida também encerra: nunca fica em laço.
+            if (page.size < limit || !seen.addAll(page.map { it.id })) return imported
+            offset += page.size
+        }
     }
 
     private suspend fun mergeRemoteSessions(remoteSessions: List<RemoteSessionDto>): Int {
@@ -250,6 +272,11 @@ class WorkoutRepository(
             val existing = sessionDao.getSessionById(remote.id)
             if (existing != null &&
                 (existing.syncStatus == SyncStatus.IN_PROGRESS || existing.syncStatus == SyncStatus.PENDING)
+            ) {
+                return@forEach
+            }
+            if (existing?.syncStatus == SyncStatus.SYNCED &&
+                sessionDao.getSetsForSession(remote.id).isNotEmpty()
             ) {
                 return@forEach
             }
@@ -264,9 +291,9 @@ class WorkoutRepository(
                 painNote = remote.painNote,
                 syncStatus = SyncStatus.SYNCED
             )
-            sessionDao.upsertSession(sessionEntity)
-            remote.sets.forEach { set ->
-                sessionDao.upsertSet(
+            sessionDao.saveWithSets(
+                sessionEntity,
+                remote.sets.map { set ->
                     LocalSetEntity(
                         id = set.id,
                         sessionId = remote.id,
@@ -278,8 +305,8 @@ class WorkoutRepository(
                         notes = set.notes,
                         performedAt = set.performedAt
                     )
-                )
-            }
+                }
+            )
             imported++
         }
         return imported

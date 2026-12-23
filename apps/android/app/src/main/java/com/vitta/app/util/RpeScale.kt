@@ -81,6 +81,7 @@ object VittaFormatters {
     fun formatDurationMinutes(startedAtIso: String, completedAtIso: String?): Int {
         val start = parseInstant(startedAtIso) ?: return 0
         val end = parseInstant(completedAtIso) ?: return 0
+        if (!end.isAfter(start)) return 0 // importado: não há duração
         return Duration.between(start, end).toMinutes().coerceAtLeast(1).toInt()
     }
 

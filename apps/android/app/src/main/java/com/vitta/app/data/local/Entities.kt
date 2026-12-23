@@ -49,6 +49,14 @@ data class CachedWorkoutExerciseEntity(
     val notes: String?
 )
 
+/** Nomes de todos os exercícios conhecidos, mesmo fora dos treinos atuais. */
+@Entity(tableName = "cached_exercises")
+data class CachedExerciseEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val muscleGroup: String
+)
+
 @Entity(
     tableName = "local_sessions",
     indices = [Index("syncStatus"), Index("startedAt")]

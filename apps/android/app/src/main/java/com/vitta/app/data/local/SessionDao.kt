@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -60,6 +61,12 @@ interface SessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSet(set: LocalSetEntity)
+
+    @Transaction
+    suspend fun saveWithSets(session: LocalSessionEntity, sets: List<LocalSetEntity>) {
+        upsertSession(session)
+        sets.forEach { upsertSet(it) }
+    }
 
     @Query("DELETE FROM local_sessions WHERE id = :id AND syncStatus != '${SyncStatus.SYNCED}'")
     suspend fun deleteUnsyncedSession(id: String)

@@ -83,7 +83,8 @@ object SealShareHelper {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val setWord = if (setsCount == 1) "série" else "séries"
-        canvas.drawText("$setsCount $setWord · $durationMinutes min", centerX, 905f, metaPaint)
+        val duration = if (durationMinutes > 0) " · $durationMinutes min" else ""
+        canvas.drawText("$setsCount $setWord$duration", centerX, 905f, metaPaint)
 
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.palette.textHex.toInt()
@@ -123,12 +124,13 @@ object SealShareHelper {
         )
 
         val setWord = if (setsCount == 1) "série" else "séries"
+        val duration = if (durationMinutes > 0) " · $durationMinutes min" else ""
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "$workoutTitle · $setsCount $setWord · $durationMinutes min — Vitta"
+                "$workoutTitle · $setsCount $setWord$duration — Vitta"
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
