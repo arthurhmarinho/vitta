@@ -81,6 +81,8 @@ export type WorkoutSessionRow = {
   notes: string | null;
   pain_flag: boolean;
   pain_note: string | null;
+  import_id?: string | null;
+  imported_by?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -245,6 +247,8 @@ export type Database = {
           notes?: string | null;
           pain_flag?: boolean;
           pain_note?: string | null;
+          import_id?: string | null;
+          imported_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -296,6 +300,10 @@ export type Database = {
       is_coach_of: {
         Args: { p_student_id: string };
         Returns: boolean;
+      };
+      import_workout_history: {
+        Args: { p_student_id: string; p_import_id: string; p_exercises: unknown; p_sessions: unknown };
+        Returns: number;
       };
       redeem_coach_invite: {
         Args: { p_code: string };
