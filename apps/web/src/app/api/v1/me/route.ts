@@ -1,4 +1,5 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
+import { loadActiveCoach, type CoachSummary } from "@/lib/api/coach";
 import { apiError, ok, parseJsonBody } from "@/lib/api/response";
 import { updateProfileSchema } from "@/lib/schemas/auth";
 
@@ -24,21 +25,16 @@ export async function GET(request: Request) {
   }
 
   let weeklyGoal: number | null = null;
+  let coach: CoachSummary | null = null;
   if (profile.role === "student") {
-    const { data: link, error: linkError } = await ctx.supabase
-      .from("coach_students")
-      .select("weekly_goal")
-      .eq("student_id", ctx.user.id)
-      .eq("status", "active")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const link = await loadActiveCoach(ctx.supabase, ctx.user.id);
 
     // Erro não vira null: o app trataria como "sem coach" e apagaria a meta salva.
-    if (linkError) {
+    if (link.error) {
       return apiError(500, "LINK_FETCH_FAILED", "Não foi possível carregar o vínculo.");
     }
-    weeklyGoal = link?.weekly_goal ?? null;
+    weeklyGoal = link.weeklyGoal;
+    coach = link.coach;
   }
 
   return ok({
@@ -48,6 +44,7 @@ export async function GET(request: Request) {
     },
     profile,
     weekly_goal: weeklyGoal,
+    coach,
   });
 }
 

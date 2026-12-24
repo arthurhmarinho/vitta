@@ -20,8 +20,10 @@ const sampleProfile = {
 
 function makeSelectSupabase(
   result: { data: unknown; error: unknown },
-  link: { data: unknown; error: unknown } = { data: null, error: null }
+  link: { data: unknown; error: unknown } = { data: null, error: null },
+  coachProfile: { data: unknown; error: unknown } = { data: null, error: null }
 ) {
+  let profileCalls = 0;
   return {
     from: vi.fn((table: string) => {
       const chain = {
@@ -29,7 +31,11 @@ function makeSelectSupabase(
         eq: () => chain,
         order: () => chain,
         limit: () => chain,
-        maybeSingle: async () => (table === "coach_students" ? link : result),
+        maybeSingle: async () => {
+          if (table === "coach_students") return link;
+          profileCalls += 1;
+          return profileCalls === 1 ? result : coachProfile;
+        },
       };
       return chain;
     }),
@@ -79,17 +85,20 @@ describe("/api/v1/me route handlers", () => {
         user: { id: "user-1", email: "marina@vitta.app" },
         profile: sampleProfile,
         weekly_goal: null,
+        coach: null,
       },
     });
   });
 
   async function getAs(
     role: "student" | "coach",
-    link: { data: unknown; error: unknown }
+    link: { data: unknown; error: unknown },
+    coachProfile?: { data: unknown; error: unknown }
   ) {
     const supabase = makeSelectSupabase(
       { data: { ...sampleProfile, role }, error: null },
-      link
+      link,
+      coachProfile
     );
     mockedAuth.mockResolvedValueOnce({
       user: { id: "user-1", email: "marina@vitta.app" },
@@ -117,6 +126,28 @@ describe("/api/v1/me route handlers", () => {
 
   it("GET returns 500 when the link query fails", async () => {
     const { res } = await getAs("student", { data: null, error: { message: "boom" } });
+    expect(res.status).toBe(500);
+  });
+
+  const activeLink = { data: { weekly_goal: 3, coach_id: "coach-1" }, error: null };
+
+  it("GET returns only the four coach fields for a linked student", async () => {
+    const coach = { id: "coach-1", full_name: "Rafa", handle: null, avatar_url: null };
+    const { body } = await getAs("student", activeLink, {
+      data: { ...coach, role: "coach" },
+      error: null,
+    });
+    expect(body.data.coach).toEqual(coach);
+    expect(body.data.weekly_goal).toBe(3);
+  });
+
+  it("GET returns coach null for a student without coach", async () => {
+    const { body } = await getAs("student", { data: null, error: null });
+    expect(body.data.coach).toBeNull();
+  });
+
+  it("GET returns 500 when the coach profile query fails", async () => {
+    const { res } = await getAs("student", activeLink, { data: null, error: { message: "boom" } });
     expect(res.status).toBe(500);
   });
 

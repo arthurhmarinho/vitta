@@ -44,6 +44,11 @@ export const workoutExerciseInputSchema = z
   })
   .strict();
 
+export const updateWorkoutExerciseSchema = workoutExerciseInputSchema.omit({
+  exercise_id: true,
+  sort_order: true,
+});
+
 export const createWorkoutSchema = z
   .object({
     title: z
