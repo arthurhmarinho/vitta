@@ -4,21 +4,19 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Search, Trash2 } from "lucide-react";
+import { PrescriptionFields } from "@/components/workouts/prescription-fields";
 import type { HydratedWorkout } from "@/lib/api/workouts";
+import { titleKey } from "@/lib/format";
+import { parsePrescription, toPrescriptionDraft, type PrescriptionDraft } from "@/lib/prescription";
 import type { ExerciseRow } from "@/lib/supabase/types";
-import type { StudentOption } from "@/components/coach/workouts-list-client";
+import type { StudentOption } from "@/lib/workout-groups";
 
 type DraftExercise = {
   key: string;
   exercise_id: string;
   name: string;
   muscle_group: string;
-  target_sets: number;
-  target_reps: number;
-  target_load_kg: string;
-  target_rpe: string;
-  rest_seconds: string;
-  notes: string;
+  prescription: PrescriptionDraft;
 };
 
 type WorkoutBuilderClientProps = {
@@ -53,29 +51,22 @@ export function WorkoutBuilderClient({
         exercise_id: item.exercise_id,
         name: item.exercise?.name ?? "Exercício",
         muscle_group: item.exercise?.muscle_group ?? "",
-        target_sets: item.target_sets,
-        target_reps: item.target_reps,
-        target_load_kg: item.target_load_kg?.toString() ?? "",
-        target_rpe: item.target_rpe?.toString() ?? "",
-        rest_seconds: item.rest_seconds?.toString() ?? "",
-        notes: item.notes ?? "",
+        prescription: toPrescriptionDraft(item),
       })) ?? []
   );
+
+  const returnTo = studentId ? `/app/alunos/${studentId}?aba=treinos` : "/app/treinos";
 
   const [catalogSearch, setCatalogSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const filteredCatalog = useMemo(() => {
-    const q = catalogSearch.trim().toLowerCase();
-    const list = q
-      ? exercisesCatalog.filter(
-          (ex) =>
-            ex.name.toLowerCase().includes(q) ||
-            ex.muscle_group.toLowerCase().includes(q)
-        )
-      : exercisesCatalog;
-    return list.slice(0, 12);
+    const q = titleKey(catalogSearch);
+    if (!q) return exercisesCatalog;
+    return exercisesCatalog.filter(
+      (ex) => titleKey(ex.name).includes(q) || titleKey(ex.muscle_group).includes(q)
+    );
   }, [exercisesCatalog, catalogSearch]);
 
   function addExercise(ex: ExerciseRow) {
@@ -86,12 +77,14 @@ export function WorkoutBuilderClient({
         exercise_id: ex.id,
         name: ex.name,
         muscle_group: ex.muscle_group,
-        target_sets: 3,
-        target_reps: 10,
-        target_load_kg: "",
-        target_rpe: "8",
-        rest_seconds: "90",
-        notes: "",
+        prescription: {
+          target_sets: "3",
+          target_reps: "10",
+          target_load_kg: "",
+          target_rpe: "8",
+          rest_seconds: "90",
+          notes: "",
+        },
       },
     ]);
   }
@@ -138,22 +131,24 @@ export function WorkoutBuilderClient({
       return;
     }
 
+    const exercises = [];
+    for (const [idx, item] of items.entries()) {
+      const parsed = parsePrescription(item.prescription);
+      if (!parsed.ok) {
+        setError(`${item.name}: ${parsed.error}`);
+        return;
+      }
+      exercises.push({ exercise_id: item.exercise_id, sort_order: idx, ...parsed.value });
+    }
+
     const payload = {
       title: title.trim(),
-      student_id: studentId ? studentId : null,
+      // Na edição o destino não muda: enviar student_id poderia tirar o treino do aluno.
+      ...(isEditing ? {} : { student_id: studentId || null }),
       coach_note: coachNote.trim() ? coachNote.trim() : null,
       estimated_minutes: parseOptionalNumber(estimatedMinutes),
       is_active: isActive,
-      exercises: items.map((item, idx) => ({
-        exercise_id: item.exercise_id,
-        sort_order: idx,
-        target_sets: Number(item.target_sets),
-        target_reps: Number(item.target_reps),
-        target_load_kg: parseOptionalNumber(item.target_load_kg),
-        target_rpe: parseOptionalNumber(item.target_rpe),
-        rest_seconds: parseOptionalNumber(item.rest_seconds),
-        notes: item.notes.trim() ? item.notes.trim() : null,
-      })),
+      exercises,
     };
 
     setSaving(true);
@@ -174,7 +169,7 @@ export function WorkoutBuilderClient({
         return;
       }
 
-      router.push("/app/treinos");
+      router.push(returnTo);
       router.refresh();
     } catch {
       setError("Erro de rede ao salvar o treino.");
@@ -188,9 +183,9 @@ export function WorkoutBuilderClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
-            href="/app/treinos"
+            href={returnTo}
             className="rounded-md border border-[var(--app-border)] p-1.5 text-[var(--app-fg-muted)] transition-colors hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-fg)]"
-            aria-label="Voltar para treinos"
+            aria-label="Voltar"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -214,7 +209,7 @@ export function WorkoutBuilderClient({
       </div>
 
       {error ? (
-        <p className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
           {error}
         </p>
       ) : null}
@@ -235,22 +230,33 @@ export function WorkoutBuilderClient({
                 />
               </label>
 
-              <label className="block text-xs">
-                <span className="text-[var(--app-fg-muted)]">Destino</span>
-                <select
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  className="mt-1 h-9 w-full rounded-md border border-[var(--app-border)] bg-[var(--app-bg)] px-2.5 text-sm focus:border-vitta-blue focus:outline-none"
-                >
-                  <option value="">Salvar como template</option>
-                  {students.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.full_name}
-                      {student.handle ? ` (@${student.handle})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {isEditing ? (
+                <div className="text-xs">
+                  <span className="text-[var(--app-fg-muted)]">Destino</span>
+                  <p className="mt-1 flex h-9 items-center text-sm">
+                    {initialWorkout?.student_id
+                      ? `Enviado para ${initialWorkout.student?.full_name ?? "aluno"}`
+                      : "Biblioteca"}
+                  </p>
+                </div>
+              ) : (
+                <label className="block text-xs">
+                  <span className="text-[var(--app-fg-muted)]">Destino</span>
+                  <select
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                    className="mt-1 h-9 w-full rounded-md border border-[var(--app-border)] bg-[var(--app-bg)] px-2.5 text-sm focus:border-vitta-blue focus:outline-none"
+                  >
+                    <option value="">Biblioteca de treinos</option>
+                    {students.map((student) => (
+                      <option key={student.id} value={student.id}>
+                        {student.full_name}
+                        {student.handle ? ` (@${student.handle})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="block text-xs">
                 <span className="text-[var(--app-fg-muted)]">Duração estimada (min)</span>
@@ -349,97 +355,11 @@ export function WorkoutBuilderClient({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                      <label className="text-[11px] text-[var(--app-fg-muted)]">
-                        Séries
-                        <input
-                          type="number"
-                          min={1}
-                          max={30}
-                          required
-                          value={item.target_sets}
-                          onChange={(e) =>
-                            updateItem(item.key, {
-                              target_sets: Number(e.target.value),
-                            })
-                          }
-                          className="mt-0.5 h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 font-mono text-xs text-[var(--app-fg)] tabular-nums"
-                        />
-                      </label>
-                      <label className="text-[11px] text-[var(--app-fg-muted)]">
-                        Reps
-                        <input
-                          type="number"
-                          min={1}
-                          max={100}
-                          required
-                          value={item.target_reps}
-                          onChange={(e) =>
-                            updateItem(item.key, {
-                              target_reps: Number(e.target.value),
-                            })
-                          }
-                          className="mt-0.5 h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 font-mono text-xs text-[var(--app-fg)] tabular-nums"
-                        />
-                      </label>
-                      <label className="text-[11px] text-[var(--app-fg-muted)]">
-                        Carga (kg)
-                        <input
-                          type="number"
-                          min={0}
-                          max={1000}
-                          step="any"
-                          value={item.target_load_kg}
-                          onChange={(e) =>
-                            updateItem(item.key, {
-                              target_load_kg: e.target.value,
-                            })
-                          }
-                          placeholder="—"
-                          className="mt-0.5 h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 font-mono text-xs text-[var(--app-fg)] tabular-nums"
-                        />
-                      </label>
-                      <label className="text-[11px] text-[var(--app-fg-muted)]">
-                        PSE (1–10)
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={item.target_rpe}
-                          onChange={(e) =>
-                            updateItem(item.key, { target_rpe: e.target.value })
-                          }
-                          placeholder="—"
-                          className="mt-0.5 h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 font-mono text-xs text-[var(--app-fg)] tabular-nums"
-                        />
-                      </label>
-                      <label className="text-[11px] text-[var(--app-fg-muted)]">
-                        Descanso (s)
-                        <input
-                          type="number"
-                          min={0}
-                          max={600}
-                          value={item.rest_seconds}
-                          onChange={(e) =>
-                            updateItem(item.key, {
-                              rest_seconds: e.target.value,
-                            })
-                          }
-                          placeholder="90"
-                          className="mt-0.5 h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 font-mono text-xs text-[var(--app-fg)] tabular-nums"
-                        />
-                      </label>
-                    </div>
-
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={item.notes}
-                      onChange={(e) =>
-                        updateItem(item.key, { notes: e.target.value })
+                    <PrescriptionFields
+                      draft={item.prescription}
+                      onChange={(patch) =>
+                        updateItem(item.key, { prescription: { ...item.prescription, ...patch } })
                       }
-                      placeholder="Nota técnica do exercício (opcional)"
-                      className="h-8 w-full rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2.5 text-xs text-[var(--app-fg)] focus:border-vitta-blue focus:outline-none"
                     />
                   </li>
                 ))}
@@ -457,7 +377,7 @@ export function WorkoutBuilderClient({
                 type="search"
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder="Buscar na biblioteca..."
+                placeholder="Buscar exercício..."
                 className="h-8 w-full rounded-md border border-[var(--app-border)] bg-[var(--app-bg)] pl-8 pr-2.5 text-xs focus:border-vitta-blue focus:outline-none"
               />
             </div>
