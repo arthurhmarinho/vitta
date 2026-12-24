@@ -6,6 +6,7 @@ import {
   Archive,
   BarChart3,
   Dumbbell,
+  ListChecks,
   Pencil,
   Plus,
   RotateCcw,
@@ -214,7 +215,7 @@ export function RosterClient({
           </p>
         </div>
         <div className="px-4 py-3.5">
-          <p className="text-xs text-[var(--app-fg-muted)]">Treinos atribuídos</p>
+          <p className="text-xs text-[var(--app-fg-muted)]">Treinos enviados</p>
           <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
             {assignedWorkoutsCount}
           </p>
@@ -341,7 +342,13 @@ export function RosterClient({
                       {student.sessions_this_week}/{student.weekly_goal}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs tabular-nums text-[var(--app-fg)]">
-                      {student.active_workouts_count}
+                      <Link
+                        href={`/app/alunos/${student.student_id}?aba=treinos`}
+                        className="inline-block min-w-8 py-1 text-vitta-blue underline underline-offset-2"
+                        aria-label={`${student.active_workouts_count} treinos ativos de ${student.profile.full_name}`}
+                      >
+                        {student.active_workouts_count}
+                      </Link>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
@@ -351,6 +358,13 @@ export function RosterClient({
                         >
                           <BarChart3 className="h-3 w-3" />
                           Progresso
+                        </Link>
+                        <Link
+                          href={`/app/alunos/${student.student_id}?aba=treinos`}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--app-border)] px-2 text-xs font-medium text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)]"
+                        >
+                          <ListChecks className="h-3 w-3" />
+                          Treinos
                         </Link>
                         {student.status === "active" ? (
                           <Link

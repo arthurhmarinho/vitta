@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, Dumbbell } from "lucide-react";
+import { AlertTriangle, Dumbbell } from "lucide-react";
 import { LoadRpeChart, type LoadRpePoint } from "@/components/charts/load-rpe-chart";
-import { formatKg } from "@/lib/format";
+import { formatKg, saoPauloDate } from "@/lib/format";
 import type { StudentProgressData } from "@/lib/progress";
 
 type StudentProgressClientProps = {
@@ -66,25 +66,16 @@ export function StudentProgressClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          {isCoach ? (
-            <Link
-              href="/app"
-              className="inline-flex items-center gap-1 text-xs text-[var(--app-fg-muted)] transition-colors hover:text-[var(--app-fg)]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Voltar para turma
-            </Link>
-          ) : null}
-          <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
-            {isCoach ? progress.student.full_name : "Seu progresso"}
-          </h1>
-          <p className="text-xs text-[var(--app-fg-muted)]">
-            {isCoach
-              ? `${progress.student.handle ? `@${progress.student.handle} · ` : ""}Meta: ${progress.student.weekly_goal} treinos/semana`
-              : "Evolução de carga, esforço percebido e caderno de séries."}
-          </p>
-        </div>
+        {!isCoach ? (
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
+              Seu progresso
+            </h1>
+            <p className="text-xs text-[var(--app-fg-muted)]">
+              Evolução de carga, esforço percebido e caderno de séries.
+            </p>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface)] p-0.5 text-xs">
@@ -310,7 +301,7 @@ export function StudentProgressClient({
                       <p className="font-medium text-[var(--app-fg)]">
                         {alert.title} ·{" "}
                         <span className="font-mono font-normal text-[var(--app-fg-muted)] tabular-nums">
-                          {formatShortDate(alert.started_at)}
+                          {formatShortDate(saoPauloDate(new Date(alert.started_at)))}
                         </span>
                       </p>
                       <p className="text-[var(--app-fg-muted)]">
