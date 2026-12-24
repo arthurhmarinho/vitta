@@ -6,6 +6,7 @@ import {
   UserMenu,
   type UserProfileData,
 } from "@/components/layout/user-menu";
+import { formatHeaderDate } from "@/lib/format";
 
 export type TopbarNavItem = {
   id: string;
@@ -35,7 +36,7 @@ export function AppTopbar({
   return (
     <header className="sticky top-0 z-30 h-14 border-b border-[var(--app-border)] bg-[var(--app-surface)]">
       <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-4 px-6">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <Link
             href={mode === "preview" ? "/" : "/app"}
             className="inline-flex shrink-0 items-center gap-2"
@@ -44,12 +45,31 @@ export function AppTopbar({
             <Image
               src={isCoach ? "/brand/vitta-icone-coach.svg" : "/brand/vitta-icone-padrao.svg"}
               alt="vitta"
-              width={22}
-              height={22}
-              className="h-[22px] w-[22px]"
+              width={26}
+              height={26}
+              className="h-[26px] w-[26px]"
             />
-            <span className="text-sm font-semibold tracking-[-0.01em] text-[var(--app-fg)]">
-              Vitta
+            <span className="flex flex-col items-start gap-0.5">
+              <Image
+                src="/brand/vitta-nome-fundo-claro.svg"
+                alt=""
+                width={51}
+                height={20}
+                className="h-5 w-auto dark:hidden"
+              />
+              <Image
+                src="/brand/vitta-nome-fundo-escuro.svg"
+                alt=""
+                width={51}
+                height={20}
+                className="hidden h-5 w-auto dark:block"
+              />
+              <time
+                className="whitespace-nowrap font-mono text-[10px] leading-none text-[var(--app-fg-muted)]"
+                suppressHydrationWarning
+              >
+                {formatHeaderDate(new Date())}
+              </time>
             </span>
           </Link>
 
@@ -91,7 +111,7 @@ export function AppTopbar({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {mode === "preview" ? (
             <div className="inline-flex h-7 items-center rounded-md border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-0.5 text-xs">
               <Link

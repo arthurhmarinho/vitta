@@ -39,11 +39,6 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function getShortName(name: string): string {
-  const first = name.trim().split(/\s+/)[0];
-  return first || "Perfil";
-}
-
 export function UserMenu({ user, mode }: UserMenuProps) {
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -343,13 +338,14 @@ export function UserMenu({ user, mode }: UserMenuProps) {
       : "/configuracoes";
 
   return (
-    <div ref={menuRef} className="relative">
+    <div ref={menuRef} className="relative min-w-0">
       <button
         type="button"
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
-        className="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-xs font-medium text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border)]"
+        aria-label={`Abrir menu da conta de ${profile.fullName}`}
+        className="inline-flex h-10 max-w-full items-center gap-2 rounded-md px-1.5 text-xs font-medium text-[var(--app-fg)] transition-colors hover:bg-[var(--app-surface-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border)]"
       >
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[var(--app-surface-muted)] font-mono text-[11px] font-medium text-[var(--app-fg)] ${avatarBorderClass}`}
@@ -365,13 +361,20 @@ export function UserMenu({ user, mode }: UserMenuProps) {
             getInitials(profile.fullName)
           )}
         </span>
-        <span className="hidden whitespace-nowrap text-xs font-medium sm:inline">
-          {getShortName(profile.fullName)}
+        <span
+          className={`min-w-0 max-w-[7rem] flex-col text-left sm:max-w-[12rem] ${
+            mode === "preview" ? "hidden sm:flex" : "flex"
+          }`}
+        >
+          <span className="truncate text-xs font-medium">{profile.fullName}</span>
+          <span className="truncate font-mono text-[11px] font-normal text-[var(--app-fg-muted)]">
+            {profile.handle ? `@${profile.handle}` : profile.email ?? "Sem handle"}
+          </span>
         </span>
         <ChevronDown
           size={14}
           strokeWidth={1.5}
-          className={`text-[var(--app-fg-muted)] transition-[transform] duration-150 ${
+          className={`shrink-0 text-[var(--app-fg-muted)] transition-[transform] duration-150 ${
             menuOpen ? "rotate-180" : ""
           }`}
         />

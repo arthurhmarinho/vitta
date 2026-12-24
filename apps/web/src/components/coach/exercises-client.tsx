@@ -140,7 +140,7 @@ export function ExercisesClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold leading-[1.25] tracking-[-0.015em]">
-            Biblioteca
+            Exercícios
           </h1>
           <p className="mt-0.5 text-xs text-[var(--app-fg-muted)]">
             Exercícios base do Vitta e exercícios personalizados da sua consultoria.
