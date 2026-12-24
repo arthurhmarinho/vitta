@@ -1,4 +1,5 @@
 import type { AuthenticatedContext } from "@/lib/api/auth";
+import { fetchAllRows, inBatches } from "@/lib/api/paginate";
 import type { WorkoutExerciseRow, WorkoutRow } from "@/lib/supabase/types";
 
 export type HydratedExerciseSummary = {
@@ -35,19 +36,26 @@ export async function hydrateWorkouts(
 
   const workoutIds = workouts.map((w) => w.id);
 
-  const { data: items, error: itemsError } = await supabase
-    .from("workout_exercises")
-    .select(
-      "id, workout_id, exercise_id, sort_order, target_sets, target_reps, target_load_kg, target_rpe, rest_seconds, notes, created_at, updated_at"
+  const { data: items, error: itemsError } = await inBatches(workoutIds, (ids) =>
+    fetchAllRows<WorkoutExerciseRow>((from, to) =>
+      supabase
+        .from("workout_exercises")
+        .select(
+          "id, workout_id, exercise_id, sort_order, target_sets, target_reps, target_load_kg, target_rpe, rest_seconds, notes, created_at, updated_at"
+        )
+        .in("workout_id", ids)
+        .order("workout_id", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
     )
-    .in("workout_id", workoutIds)
-    .order("sort_order", { ascending: true });
+  );
 
   if (itemsError) {
     return { data: null, error: "WORKOUT_EXERCISES_FETCH_FAILED" };
   }
 
-  const exerciseIds = Array.from(new Set((items ?? []).map((item) => item.exercise_id)));
+  const exerciseIds = Array.from(new Set(items.map((item) => item.exercise_id)));
   const profileIds = new Set<string>();
 
   if (options.includeStudent) {
@@ -62,18 +70,12 @@ export async function hydrateWorkouts(
   }
 
   const [exercisesRes, profilesRes] = await Promise.all([
-    exerciseIds.length > 0
-      ? supabase
-          .from("exercises")
-          .select("id, name, muscle_group, equipment")
-          .in("id", exerciseIds)
-      : Promise.resolve({ data: [], error: null }),
-    profileIds.size > 0
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, handle")
-          .in("id", Array.from(profileIds))
-      : Promise.resolve({ data: [], error: null }),
+    inBatches(exerciseIds, (ids) =>
+      supabase.from("exercises").select("id, name, muscle_group, equipment").in("id", ids)
+    ),
+    inBatches(Array.from(profileIds), (ids) =>
+      supabase.from("profiles").select("id, full_name, handle").in("id", ids)
+    ),
   ]);
 
   if (exercisesRes.error || profilesRes.error) {
@@ -81,14 +83,14 @@ export async function hydrateWorkouts(
   }
 
   const exerciseMap = new Map<string, HydratedExerciseSummary>(
-    (exercisesRes.data ?? []).map((ex) => [ex.id, ex])
+    exercisesRes.data.map((ex) => [ex.id, ex])
   );
   const profileMap = new Map<string, HydratedProfileSummary>(
-    (profilesRes.data ?? []).map((p) => [p.id, p])
+    profilesRes.data.map((p) => [p.id, p])
   );
 
   const itemsByWorkout = new Map<string, HydratedWorkoutExercise[]>();
-  for (const item of items ?? []) {
+  for (const item of items) {
     const list = itemsByWorkout.get(item.workout_id) ?? [];
     list.push({
       ...item,
