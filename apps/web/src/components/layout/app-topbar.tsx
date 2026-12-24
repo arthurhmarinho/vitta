@@ -33,9 +33,33 @@ export function AppTopbar({
 }: AppTopbarProps) {
   const isCoach = role === "coach";
 
+  function renderNavItem(item: TopbarNavItem, size: string) {
+    const active = item.id === activeNavId;
+    const classes = `whitespace-nowrap rounded-md px-2.5 transition-colors ${size} ${
+      active
+        ? "bg-[var(--app-surface-muted)] font-medium text-[var(--app-fg)]"
+        : "text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)]/60 hover:text-[var(--app-fg)]"
+    }`;
+    const current = active ? "page" : undefined;
+
+    if (item.href) {
+      return (
+        <Link key={item.id} href={item.href} className={classes} aria-current={current}>
+          {item.label}
+        </Link>
+      );
+    }
+
+    return (
+      <button key={item.id} type="button" onClick={() => onSelectNav?.(item.id)} className={classes} aria-current={current}>
+        {item.label}
+      </button>
+    );
+  }
+
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-[var(--app-border)] bg-[var(--app-surface)]">
-      <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-4 px-6">
+    <header className="sticky top-0 z-30 border-b border-[var(--app-border)] bg-[var(--app-surface)]">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-6">
         <div className="flex shrink-0 items-center gap-3">
           <Link
             href={mode === "preview" ? "/" : "/app"}
@@ -81,33 +105,7 @@ export function AppTopbar({
             aria-label="Navegação principal"
             className="hidden items-center gap-1 sm:flex"
           >
-            {navItems.map((item) => {
-              const active = item.id === activeNavId;
-              const classes = `whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                active
-                  ? "bg-[var(--app-surface-muted)] font-medium text-[var(--app-fg)]"
-                  : "text-[var(--app-fg-muted)] hover:bg-[var(--app-surface-muted)]/60 hover:text-[var(--app-fg)]"
-              }`;
-
-              if (item.href) {
-                return (
-                  <Link key={item.id} href={item.href} className={classes}>
-                    {item.label}
-                  </Link>
-                );
-              }
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectNav?.(item.id)}
-                  className={classes}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+            {navItems.map((item) => renderNavItem(item, "py-1.5 text-sm"))}
           </nav>
         </div>
 
@@ -140,6 +138,9 @@ export function AppTopbar({
           <UserMenu user={user} mode={mode} />
         </div>
       </div>
+      <nav aria-label="Navegação principal" className="flex gap-1 px-4 pb-1.5 sm:hidden">
+        {navItems.map((item) => renderNavItem(item, "flex min-h-10 flex-1 items-center justify-center text-sm"))}
+      </nav>
     </header>
   );
 }
