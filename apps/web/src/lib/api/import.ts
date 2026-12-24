@@ -79,7 +79,3 @@ export async function loadImportCatalog(ctx: AuthenticatedContext, studentId: st
     .map(({ id, name, muscle_group }) => ({ id, name, muscle_group }));
   return { catalog, workouts: active };
 }
-
-export function saoPauloDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
-}

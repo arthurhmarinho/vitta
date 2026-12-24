@@ -3,6 +3,7 @@ import type {
   SessionSetRow,
   WorkoutSessionRow,
 } from "@/lib/supabase/types";
+import { saoPauloDate, titleKey } from "@/lib/format";
 
 export type ProgressStudentInfo = {
   id: string;
@@ -62,12 +63,27 @@ export type ProgressAlert = {
   pain_note: string | null;
 };
 
+export type ProgressSummary = {
+  sessions_count: number;
+  avg_rpe: number | null;
+  progress_pct: number | null;
+};
+
+export type ProgressWorkout = ProgressSummary & {
+  key: string;
+  title: string;
+  last_session_at: string;
+  exercises: ProgressExercise[];
+};
+
 export type StudentProgressData = {
   student: ProgressStudentInfo;
   weeks: number;
   consistency: ConsistencySummary;
   exercises: ProgressExercise[];
   recent_alerts: ProgressAlert[];
+  summary: ProgressSummary;
+  workouts: ProgressWorkout[];
 };
 
 export type LoadSuggestion = {
@@ -79,16 +95,19 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function toUtcDayKey(isoOrDate: string | Date): string {
-  const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  return date.toISOString().slice(0, 10);
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function average1(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return round1(values.reduce((sum, val) => sum + val, 0) / values.length);
 }
 
 function formatDateLabel(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const [, month, day] = saoPauloDate(date).split("-");
   return `${day}.${month}`;
 }
 
@@ -104,16 +123,15 @@ export function buildConsistencyGrid(
     if (!session.completed_at) continue;
     const timestamp = Date.parse(session.started_at);
     if (!Number.isFinite(timestamp)) continue;
-    doneDates.add(toUtcDayKey(session.started_at));
+    doneDates.add(saoPauloDate(new Date(timestamp)));
   }
 
-  const endUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const endUtc = Date.parse(saoPauloDate(now));
   const days: ConsistencyDay[] = [];
   let completedSessions = 0;
 
   for (let offset = 27; offset >= 0; offset -= 1) {
-    const dayDate = new Date(endUtc - offset * 86_400_000);
-    const key = toUtcDayKey(dayDate);
+    const key = new Date(endUtc - offset * 86_400_000).toISOString().slice(0, 10);
     const done = doneDates.has(key);
     days.push({ date: key, done });
     if (done) {
@@ -142,14 +160,14 @@ export function suggestNextLoadKg(
 
   if (latest.avg_rpe !== null && latest.avg_rpe <= 8.0) {
     return {
-      suggested_next_load_kg: round1(latest.max_load_kg + 2.5),
+      suggested_next_load_kg: round2(latest.max_load_kg + 2.5),
       suggestion_reason: "PSE controlado na última sessão. Quem decide é o coach.",
     };
   }
 
   if (latest.avg_rpe !== null && latest.avg_rpe >= 9.2) {
     return {
-      suggested_next_load_kg: round1(latest.max_load_kg),
+      suggested_next_load_kg: round2(latest.max_load_kg),
       suggestion_reason:
         "Esforço alto na última sessão — consolidar carga atual. Quem decide é o coach.",
     };
@@ -158,30 +176,14 @@ export function suggestNextLoadKg(
   return { suggested_next_load_kg: null, suggestion_reason: null };
 }
 
-type BuildStudentProgressInput = {
-  student: ProgressStudentInfo;
-  weeks: number;
-  sessions: WorkoutSessionRow[];
-  sets: SessionSetRow[];
-  exercises: Pick<ExerciseRow, "id" | "name" | "muscle_group">[];
-  exerciseIdFilter?: string;
-  now?: Date;
-};
-
-export function buildStudentProgress({
-  student,
-  weeks,
-  sessions,
-  sets,
-  exercises,
-  exerciseIdFilter,
-  now = new Date(),
-}: BuildStudentProgressInput): StudentProgressData {
-  const completedSessions = sessions
-    .filter((session) => Boolean(session.completed_at))
-    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
-
-  const sessionMap = new Map(completedSessions.map((s) => [s.id, s]));
+/** `sessions` já vem só com as concluídas. */
+function buildExercises(
+  sessions: WorkoutSessionRow[],
+  sets: SessionSetRow[],
+  exercises: Pick<ExerciseRow, "id" | "name" | "muscle_group">[],
+  exerciseIdFilter?: string
+): ProgressExercise[] {
+  const sessionMap = new Map(sessions.map((s) => [s.id, s]));
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
 
   const setsByExerciseAndSession = new Map<string, Map<string, SessionSetRow[]>>();
@@ -233,12 +235,12 @@ export function buildStudentProgress({
         session_id: session.id,
         date_label: formatDateLabel(session.started_at),
         started_at: session.started_at,
-        max_load_kg: round1(maxLoadKg),
+        max_load_kg: round2(maxLoadKg),
         avg_rpe: avgRpe,
         pain_flag: session.pain_flag,
         sets: orderedSets.map((item) => ({
           set_number: item.set_number,
-          load_kg: round1(item.load_kg),
+          load_kg: round2(item.load_kg),
           reps: item.reps,
           rpe: item.rpe,
           notes: item.notes,
@@ -250,7 +252,7 @@ export function buildStudentProgress({
 
     const firstLoadKg = series[0].max_load_kg;
     const latestLoadKg = series[series.length - 1].max_load_kg;
-    const deltaKg = round1(latestLoadKg - firstLoadKg);
+    const deltaKg = round2(latestLoadKg - firstLoadKg);
     const seriesRpes = series
       .map((point) => point.avg_rpe)
       .filter((val): val is number => val !== null);
@@ -290,6 +292,77 @@ export function buildStudentProgress({
     return a.name.localeCompare(b.name, "pt-BR");
   });
 
+  return progressExercises;
+}
+
+function summarize(sessionsCount: number, exercises: ProgressExercise[]): ProgressSummary {
+  const rpes = exercises
+    .flatMap((exercise) => exercise.series.flatMap((point) => point.sets.map((set) => set.rpe)))
+    .filter((val): val is number => val !== null);
+  const changes = exercises
+    .filter((exercise) => exercise.series.length >= 2 && exercise.first_load_kg > 0)
+    .map((e) => ((e.latest_load_kg - e.first_load_kg) / e.first_load_kg) * 100);
+  return {
+    sessions_count: sessionsCount,
+    avg_rpe: average1(rpes),
+    progress_pct: average1(changes),
+  };
+}
+
+type BuildStudentProgressInput = {
+  student: ProgressStudentInfo;
+  weeks: number;
+  sessions: WorkoutSessionRow[];
+  sets: SessionSetRow[];
+  exercises: Pick<ExerciseRow, "id" | "name" | "muscle_group">[];
+  exerciseIdFilter?: string;
+  workoutTitles?: Map<string, string>;
+  now?: Date;
+};
+
+export function buildStudentProgress({
+  student,
+  weeks,
+  sessions,
+  sets,
+  exercises,
+  exerciseIdFilter,
+  workoutTitles,
+  now = new Date(),
+}: BuildStudentProgressInput): StudentProgressData {
+  const completedSessions = sessions
+    .filter((session) => Boolean(session.completed_at))
+    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+
+  const progressExercises = buildExercises(completedSessions, sets, exercises, exerciseIdFilter);
+
+  // Só contam as sessões com ao menos uma série no resultado.
+  const countedIds = new Set(
+    progressExercises.flatMap((exercise) => exercise.series.map((point) => point.session_id))
+  );
+  const groups = new Map<string, { title: string; sessions: WorkoutSessionRow[] }>();
+  for (const session of completedSessions) {
+    if (!countedIds.has(session.id)) continue;
+    const title =
+      (session.workout_id ? workoutTitles?.get(session.workout_id) : undefined) ?? session.title;
+    const key = titleKey(title);
+    const group = groups.get(key) ?? { title, sessions: [] };
+    group.title = title; // ordem crescente: fica o da sessão mais recente
+    group.sessions.push(session);
+    groups.set(key, group);
+  }
+
+  const workouts: ProgressWorkout[] = Array.from(groups, ([key, group]) => {
+    const groupExercises = buildExercises(group.sessions, sets, exercises, exerciseIdFilter);
+    return {
+      key,
+      title: group.title,
+      last_session_at: group.sessions[group.sessions.length - 1].started_at,
+      ...summarize(group.sessions.length, groupExercises),
+      exercises: groupExercises,
+    };
+  }).sort((a, b) => Date.parse(b.last_session_at) - Date.parse(a.last_session_at));
+
   const recentAlerts: ProgressAlert[] = completedSessions
     .filter((session) => session.pain_flag)
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
@@ -307,5 +380,7 @@ export function buildStudentProgress({
     consistency: buildConsistencyGrid(completedSessions, student.weekly_goal, now),
     exercises: progressExercises,
     recent_alerts: recentAlerts,
+    summary: summarize(countedIds.size, progressExercises),
+    workouts,
   };
 }

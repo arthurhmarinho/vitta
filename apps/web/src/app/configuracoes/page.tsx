@@ -1,5 +1,6 @@
 import { SettingsClient } from "@/components/settings/settings-client";
 import type { UserProfileData } from "@/components/layout/user-menu";
+import { loadActiveCoach, type CoachSummary } from "@/lib/api/coach";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     avatarUrl: null,
     role: params.from === "coach" ? "coach" : "student",
   };
+
+  let coach: CoachSummary | null = null;
+  let coachError = false;
 
   if (
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -47,6 +51,10 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           avatarUrl: profile?.avatar_url ?? null,
           role: profile?.role === "coach" ? "coach" : "student",
         };
+
+        if (initialUser.role === "student") {
+          ({ coach, error: coachError } = await loadActiveCoach(supabase, user.id));
+        }
       }
     } catch {
       // Sem sessão válida, exibe preview local.
@@ -71,6 +79,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       isAuthenticated={isAuthenticated}
       backHref={backHref}
       backLabel={backLabel}
+      coach={coach}
+      coachError={coachError}
     />
   );
 }

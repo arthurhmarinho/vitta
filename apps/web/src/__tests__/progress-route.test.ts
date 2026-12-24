@@ -330,5 +330,12 @@ describe("GET /api/v1/progress", () => {
     expect(body.data.exercises).toHaveLength(1);
     expect(body.data.exercises[0].delta_kg).toBe(5);
     expect(body.data.exercises[0].suggested_next_load_kg).toBe(57.5);
+    expect(body.data.consistency.target_sessions).toBe(16);
+    expect(body.data.recent_alerts).toEqual([]);
+    expect(body.data.summary).toEqual({ sessions_count: 2, avg_rpe: 7.5, progress_pct: 10 });
+    expect(body.data.workouts.map((w: { title: string }) => w.title)).toEqual([
+      "Inferiores B",
+      "Inferiores A",
+    ]);
   });
 });

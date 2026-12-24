@@ -388,7 +388,7 @@ export function WorkoutBuilderClient({
                           type="number"
                           min={0}
                           max={1000}
-                          step="0.5"
+                          step="any"
                           value={item.target_load_kg}
                           onChange={(e) =>
                             updateItem(item.key, {

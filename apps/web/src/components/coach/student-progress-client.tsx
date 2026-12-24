@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, ArrowLeft, Dumbbell } from "lucide-react";
 import { LoadRpeChart, type LoadRpePoint } from "@/components/charts/load-rpe-chart";
+import { formatKg } from "@/lib/format";
 import type { StudentProgressData } from "@/lib/progress";
 
 type StudentProgressClientProps = {
@@ -14,12 +15,8 @@ type StudentProgressClientProps = {
 
 const WEEK_OPTIONS = [4, 8, 12, 520] as const;
 
-function formatKg(value: number): string {
-  return `${value.toFixed(1).replace(".", ",")} kg`;
-}
-
 function formatDeltaKg(value: number): string {
-  if (value === 0) return "0,0 kg";
+  if (value === 0) return "0 kg";
   const prefix = value > 0 ? "+" : "";
   return `${prefix}${formatKg(value)}`;
 }
@@ -172,8 +169,8 @@ export function StudentProgressClient({
                   <div className="flex items-center justify-between border-b border-[var(--app-border)] px-5 py-3">
                     <h2 className="text-sm font-semibold">Caderno do exercício</h2>
                     <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
-                      {selectedExercise.sessions_count} sessão
-                      {selectedExercise.sessions_count === 1 ? "" : "ões"}
+                      {selectedExercise.sessions_count}{" "}
+                      {selectedExercise.sessions_count === 1 ? "sessão" : "sessões"}
                     </span>
                   </div>
 
@@ -182,8 +179,8 @@ export function StudentProgressClient({
                       <thead className="border-b border-[var(--app-border)] text-[var(--app-fg-muted)]">
                         <tr>
                           <th className="px-5 py-2.5 font-medium">Data</th>
-                          <th className="px-3 py-2.5 font-medium">Máx</th>
-                          <th className="px-3 py-2.5 font-medium">Séries (reps · PSE)</th>
+                          <th className="px-3 py-2.5 font-medium">Carga máx.</th>
+                          <th className="px-3 py-2.5 font-medium">Séries (carga × reps · PSE)</th>
                           <th className="px-3 py-2.5 font-medium">PSE médio</th>
                           <th className="px-5 py-2.5 font-medium">Notas</th>
                         </tr>
@@ -212,8 +209,8 @@ export function StudentProgressClient({
                                         key={set.set_number}
                                         className="rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 py-0.5 font-mono tabular-nums text-[var(--app-fg)]"
                                       >
-                                        {set.reps || "—"}
-                                        {set.rpe !== null ? ` · ${set.rpe}` : ""}
+                                        {set.set_number}ª {formatKg(set.load_kg)} × {set.reps || "—"}
+                                        {set.rpe !== null ? ` · PSE ${set.rpe}` : ""}
                                       </span>
                                     ))}
                                   </div>

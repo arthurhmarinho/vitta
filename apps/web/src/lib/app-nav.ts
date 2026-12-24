@@ -6,7 +6,7 @@ export function getAppNavItems(role: UserRole): TopbarNavItem[] {
     return [
       { id: "turma", label: "Turma", href: "/app" },
       { id: "treinos", label: "Treinos", href: "/app/treinos" },
-      { id: "biblioteca", label: "Biblioteca", href: "/app/biblioteca" },
+      { id: "biblioteca", label: "Exercícios", href: "/app/biblioteca" },
     ];
   }
 

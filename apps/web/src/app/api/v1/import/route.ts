@@ -1,6 +1,7 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
-import { loadImportCatalog, resolveImportStudent, saoPauloDate } from "@/lib/api/import";
+import { loadImportCatalog, resolveImportStudent } from "@/lib/api/import";
 import { apiError, created, parseJsonBody } from "@/lib/api/response";
+import { saoPauloDate } from "@/lib/format";
 import { exerciseKey } from "@/lib/import/match-exercise";
 import { importSchema } from "@/lib/schemas/import";
 

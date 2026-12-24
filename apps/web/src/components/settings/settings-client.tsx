@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AppTopbar, type TopbarNavItem } from "@/components/layout/app-topbar";
 import type { UserProfileData } from "@/components/layout/user-menu";
+import type { CoachSummary } from "@/lib/api/coach";
 import { compressAvatar, MAX_AVATAR_INPUT_BYTES } from "@/lib/avatar";
 import { createClient } from "@/lib/supabase/client";
 import { applyTheme, readStoredTheme, type ThemeMode } from "@/lib/theme";
@@ -25,6 +26,8 @@ type SettingsClientProps = {
   isAuthenticated: boolean;
   backHref: string;
   backLabel: string;
+  coach: CoachSummary | null;
+  coachError: boolean;
 };
 
 function getInitials(name: string): string {
@@ -39,6 +42,8 @@ export function SettingsClient({
   isAuthenticated,
   backHref,
   backLabel,
+  coach,
+  coachError,
 }: SettingsClientProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -454,6 +459,43 @@ export function SettingsClient({
             </div>
           </form>
         </section>
+
+        {isAuthenticated && profile.role === "student" ? (
+          <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+            <h2 className="text-sm font-semibold">Seu coach</h2>
+            {coachError ? (
+              <p className="mt-2 text-xs text-[var(--app-fg-muted)]">
+                Não foi possível carregar seu coach agora.
+              </p>
+            ) : coach ? (
+              <div className="mt-4 flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--app-border)] bg-[var(--app-surface-muted)] font-mono text-xs font-semibold">
+                  {coach.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={coach.avatar_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    getInitials(coach.full_name)
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{coach.full_name}</p>
+                  {coach.handle ? (
+                    <p className="truncate font-mono text-xs text-[var(--app-fg-muted)]">
+                      @{coach.handle}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-[var(--app-fg-muted)]">
+                Você ainda não tem um coach.{" "}
+                <Link href="/app" className="font-medium text-[var(--app-fg)] underline">
+                  Conectar com código
+                </Link>
+              </p>
+            )}
+          </section>
+        ) : null}
 
         {/* Seção: Preferências de treino */}
         <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
