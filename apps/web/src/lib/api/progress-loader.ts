@@ -22,7 +22,8 @@ export function parseWeeksParam(raw: string | string[] | undefined): number {
 export async function loadStudentProgress(
   supabase: SupabaseClient<Database>,
   student: ProgressStudentInfo,
-  weeks: number
+  weeks: number,
+  exerciseIdFilter?: string
 ): Promise<{ data: StudentProgressData | null; error: string | null }> {
   const sinceIso = new Date(Date.now() - weeks * 7 * 86_400_000).toISOString();
 
@@ -50,7 +51,7 @@ export async function loadStudentProgress(
 
   if (sessionRows.length > 0) {
     const sessionIds = sessionRows.map((s) => s.id);
-    const { data: sets, error: setsError } = await fetchSessionSets(supabase, sessionIds);
+    const { data: sets, error: setsError } = await fetchSessionSets(supabase, sessionIds, exerciseIdFilter);
 
     if (setsError) {
       return { data: null, error: "Não foi possível carregar as séries." };
@@ -73,6 +74,24 @@ export async function loadStudentProgress(
     }
   }
 
+  const workoutIds = Array.from(
+    new Set(sessionRows.map((s) => s.workout_id).filter((id): id is string => Boolean(id)))
+  );
+  const workoutTitles = new Map<string, string>();
+
+  if (workoutIds.length > 0) {
+    const { data: workouts, error: workoutsError } = await supabase
+      .from("workouts")
+      .select("id, title")
+      .in("id", workoutIds);
+
+    if (workoutsError) {
+      return { data: null, error: "Não foi possível carregar os treinos." };
+    }
+
+    for (const workout of workouts ?? []) workoutTitles.set(workout.id, workout.title);
+  }
+
   return {
     data: buildStudentProgress({
       student,
@@ -80,6 +99,8 @@ export async function loadStudentProgress(
       sessions: sessionRows,
       sets: setRows,
       exercises: exerciseRows,
+      exerciseIdFilter,
+      workoutTitles,
     }),
     error: null,
   };

@@ -1,14 +1,12 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
-import { loadImportCatalog, resolveImportStudent, saoPauloDate } from "@/lib/api/import";
+import { loadImportCatalog, resolveImportStudent } from "@/lib/api/import";
 import { fetchAllRows } from "@/lib/api/paginate";
 import { apiError, ok, parseJsonBody } from "@/lib/api/response";
+import { saoPauloDate, titleKey } from "@/lib/format";
 import { exerciseKey, matchExercise } from "@/lib/import/match-exercise";
 import { parseWorkoutText } from "@/lib/import/parse-workout-text";
 import type { ImportPreview, PreviewExercise } from "@/lib/import/types";
 import { previewImportSchema } from "@/lib/schemas/import";
-
-const titleKey = (title: string) =>
-  title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export async function POST(request: Request) {
   const ctx = await getAuthenticatedClient(request);

@@ -169,4 +169,88 @@ describe("progress metrics", () => {
     expect(result.consistency.completed_sessions).toBe(3);
     expect(result.consistency.target_sessions).toBe(16);
   });
+
+  describe("progresso por treino", () => {
+    function build(
+      sessions: Array<[string, Partial<WorkoutSessionRow>]>,
+      sets: Array<[string, string, number, number | null]>,
+      workoutTitles?: Map<string, string>
+    ) {
+      return buildStudentProgress({
+        student: STUDENT,
+        weeks: 8,
+        sessions: sessions.map(([id, extra], index) =>
+          makeSession({
+            id,
+            started_at: `2026-12-${String(index + 1).padStart(2, "0")}T12:00:00.000Z`,
+            completed_at: "2026-12-20T13:00:00.000Z",
+            ...extra,
+          })
+        ),
+        sets: sets.map(([session_id, exercise_id, load_kg, rpe], index) =>
+          makeSet({ id: `s${index}`, session_id, exercise_id, set_number: index + 1, load_kg, reps: 8, rpe })
+        ),
+        exercises: [],
+        workoutTitles,
+      });
+    }
+
+    it("separa por treino sem partir a lista geral", () => {
+      const result = build(
+        [["a", { title: "Treino A" }], ["b", { title: "Treino B" }]],
+        [["a", "ex-1", 60, 7], ["b", "ex-1", 62, 7]]
+      );
+      expect(result.workouts.map((w) => w.title)).toEqual(["Treino B", "Treino A"]);
+      expect(result.exercises).toHaveLength(1);
+      expect(result.summary.sessions_count).toBe(2);
+    });
+
+    it("junta treino renomeado e sessão importada de mesmo título", () => {
+      const result = build(
+        [["a", { title: "Antigo", workout_id: "w1" }], ["b", { title: "  pernas ", workout_id: null }]],
+        [["a", "ex-1", 60, null], ["b", "ex-1", 60, null]],
+        new Map([["w1", "Pernas"]])
+      );
+      expect(result.workouts).toHaveLength(1);
+      expect(result.workouts[0].sessions_count).toBe(2);
+      expect(result.summary.avg_rpe).toBeNull();
+    });
+
+    it("progress_pct é a média das variações e ignora carga zero ou sessão única", () => {
+      const result = build(
+        [["a", {}], ["b", {}]],
+        [
+          ["a", "up", 100, 6], ["b", "up", 110, 8],
+          ["a", "down", 100, 6], ["b", "down", 90, 6],
+          ["a", "zero", 0, 6], ["b", "zero", 20, 6],
+          ["b", "once", 50, 10],
+        ]
+      );
+      expect(result.summary.progress_pct).toBe(0);
+      expect(result.workouts[0].progress_pct).toBe(0);
+      // Por série: 48/7. Por sessão daria outro número.
+      expect(result.summary.avg_rpe).toBe(6.9);
+    });
+
+    it("progress_pct é null quando nenhum exercício serve; 81,25 é preservado", () => {
+      const result = build([["a", {}]], [["a", "ex-1", 81.25, 8]]);
+      expect(result.summary.progress_pct).toBeNull();
+      expect(result.exercises[0].latest_load_kg).toBe(81.25);
+      expect(result.exercises[0].series[0].sets[0].load_kg).toBe(81.25);
+    });
+
+    it("sessão às 00:30Z conta no dia anterior", () => {
+      const result = build(
+        [["a", { started_at: "2026-12-10T00:30:00.000Z" }]],
+        [["a", "ex-1", 60, 8]]
+      );
+      expect(result.exercises[0].series[0].date_label).toBe("09.12");
+      const grid = buildConsistencyGrid(
+        [{ started_at: "2026-12-10T00:30:00.000Z", completed_at: "2026-12-10T01:00:00.000Z" }],
+        4,
+        new Date("2026-12-10T01:00:00.000Z")
+      );
+      expect(grid.days[27]).toEqual({ date: "2026-12-09", done: true });
+    });
+  });
 });

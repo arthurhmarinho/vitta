@@ -1,13 +1,7 @@
 import { getAuthenticatedClient } from "@/lib/api/auth";
-import { fetchAllRows, fetchSessionSets } from "@/lib/api/paginate";
+import { loadStudentProgress } from "@/lib/api/progress-loader";
 import { apiError, ok } from "@/lib/api/response";
-import { buildStudentProgress } from "@/lib/progress";
 import { progressQuerySchema } from "@/lib/schemas/progress";
-import type {
-  ExerciseRow,
-  SessionSetRow,
-  WorkoutSessionRow,
-} from "@/lib/supabase/types";
 
 export async function GET(request: Request) {
   const ctx = await getAuthenticatedClient(request);
@@ -114,64 +108,9 @@ export async function GET(request: Request) {
             .maybeSingle()
         ).data;
 
-  const sinceIso = new Date(Date.now() - weeks * 7 * 86_400_000).toISOString();
-
-  const { data: sessions, error: sessionsError } = await fetchAllRows<WorkoutSessionRow>((from, to) =>
-    ctx.supabase
-      .from("workout_sessions")
-      .select(
-        "id, student_id, workout_id, title, started_at, completed_at, notes, pain_flag, pain_note, created_at, updated_at"
-      )
-      .eq("student_id", targetStudentId)
-      .not("completed_at", "is", null)
-      .gte("started_at", sinceIso)
-      .order("started_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, to)
-  );
-
-  if (sessionsError) {
-    return apiError(500, "SESSIONS_FETCH_FAILED", "Não foi possível carregar as sessões.");
-  }
-
-  const sessionRows = sessions;
-  let setRows: SessionSetRow[] = [];
-  let exerciseRows: Pick<ExerciseRow, "id" | "name" | "muscle_group">[] = [];
-
-  if (sessionRows.length > 0) {
-    const sessionIds = sessionRows.map((s) => s.id);
-    const { data: sets, error: setsError } = await fetchSessionSets(
-      ctx.supabase,
-      sessionIds,
-      exerciseIdFilter
-    );
-    if (setsError) {
-      return apiError(500, "SETS_FETCH_FAILED", "Não foi possível carregar as séries.");
-    }
-
-    setRows = sets;
-    const exerciseIds = Array.from(new Set(setRows.map((s) => s.exercise_id)));
-
-    if (exerciseIds.length > 0) {
-      const { data: exercises, error: exercisesError } = await ctx.supabase
-        .from("exercises")
-        .select("id, name, muscle_group")
-        .in("id", exerciseIds);
-
-      if (exercisesError) {
-        return apiError(
-          500,
-          "EXERCISES_FETCH_FAILED",
-          "Não foi possível carregar os exercícios."
-        );
-      }
-
-      exerciseRows = exercises ?? [];
-    }
-  }
-
-  const progress = buildStudentProgress({
-    student: {
+  const { data: progress, error: progressError } = await loadStudentProgress(
+    ctx.supabase,
+    {
       id: targetStudentId,
       full_name: studentProfile?.full_name?.trim() || "Aluno",
       handle: studentProfile?.handle ?? null,
@@ -179,11 +118,12 @@ export async function GET(request: Request) {
       weekly_goal: weeklyGoal,
     },
     weeks,
-    sessions: sessionRows,
-    sets: setRows,
-    exercises: exerciseRows,
-    exerciseIdFilter,
-  });
+    exerciseIdFilter
+  );
+
+  if (!progress) {
+    return apiError(500, "PROGRESS_FETCH_FAILED", progressError ?? "Não foi possível carregar o progresso.");
+  }
 
   return ok(progress);
 }
