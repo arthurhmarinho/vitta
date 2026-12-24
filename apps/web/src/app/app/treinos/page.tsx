@@ -1,12 +1,10 @@
 import { redirect } from "next/navigation";
 import { AppTopbar } from "@/components/layout/app-topbar";
-import {
-  WorkoutsListClient,
-  type StudentOption,
-} from "@/components/coach/workouts-list-client";
+import { WorkoutsListClient } from "@/components/coach/workouts-list-client";
 import { getAppNavItems } from "@/lib/app-nav";
 import { hydrateWorkouts } from "@/lib/api/workouts";
 import { requireUserProfile } from "@/lib/auth/session";
+import type { StudentOption } from "@/lib/workout-groups";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +38,13 @@ export default async function CoachWorkoutsPage() {
           .from("profiles")
           .select("id, full_name, handle")
           .in("id", studentIds)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
   ]);
+
+  // Sem a turma, todo treino enviado pareceria de aluno arquivado.
+  const failed = Boolean(
+    workoutsRes.error || linksRes.error || hydrated.error || studentProfilesRes.error
+  );
 
   const students: StudentOption[] = (studentProfilesRes.data ?? []).map((p) => ({
     id: p.id,
@@ -66,10 +69,16 @@ export default async function CoachWorkoutsPage() {
         }}
       />
       <main className="mx-auto max-w-5xl px-6 py-6">
-        <WorkoutsListClient
-          initialWorkouts={hydrated.data ?? []}
-          students={students}
-        />
+        {failed ? (
+          <p role="alert" className="text-sm text-[var(--app-fg-muted)]">
+            Não foi possível carregar os treinos.
+          </p>
+        ) : (
+          <WorkoutsListClient
+            initialWorkouts={hydrated.data ?? []}
+            students={students}
+          />
+        )}
       </main>
     </div>
   );

@@ -220,7 +220,10 @@ describe("/api/v1/workouts route handlers", () => {
           return {
             select: () => ({
               eq: async () => ({ data: [{ id: "old-1" }], error: null }),
-              in: () => ({ order: async () => ({ data: [], error: null }) }),
+              in: () => {
+                const query = { order: () => query, range: async () => ({ data: [], error: null }) };
+                return query;
+              },
             }),
             insert: () => ({
               select: async () => ({ data: insertError ? null : [{ id: "new-1" }], error: insertError }),

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { WorkoutBuilderClient } from "@/components/coach/workout-builder-client";
-import type { StudentOption } from "@/components/coach/workouts-list-client";
+import type { StudentOption } from "@/lib/workout-groups";
 import { getAppNavItems } from "@/lib/app-nav";
 import { hydrateWorkouts } from "@/lib/api/workouts";
 import { requireUserProfile } from "@/lib/auth/session";
