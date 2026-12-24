@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 import { GET, POST } from "@/app/api/v1/workouts/route";
+import { PATCH } from "@/app/api/v1/workouts/[id]/route";
 import { POST as ASSIGN } from "@/app/api/v1/workouts/[id]/assign/route";
 import { getAuthenticatedClient, requireCoach } from "@/lib/api/auth";
 
@@ -198,5 +199,70 @@ describe("/api/v1/workouts route handlers", () => {
     expect(res.status).toBe(404);
     const body = await res.json();
     expect(body.error.code).toBe("WORKOUT_NOT_FOUND");
+  });
+
+  describe("PATCH exercises", () => {
+    async function patchWith(insertError: unknown, deleteError: unknown = null) {
+      const deleted: string[][] = [];
+      const supabase = {
+        from: (table: string) => {
+          if (table === "workouts") {
+            const query = {
+              select: () => query,
+              eq: () => query,
+              maybeSingle: async () => ({ data: { id: WORKOUT_ID }, error: null }),
+            };
+            return query;
+          }
+          if (table === "exercises") {
+            return { select: () => ({ in: async () => ({ data: [{ id: EXERCISE_ID }], error: null }) }) };
+          }
+          return {
+            select: () => ({
+              eq: async () => ({ data: [{ id: "old-1" }], error: null }),
+              in: () => ({ order: async () => ({ data: [], error: null }) }),
+            }),
+            insert: () => ({
+              select: async () => ({ data: insertError ? null : [{ id: "new-1" }], error: insertError }),
+            }),
+            delete: () => ({
+              in: async (_column: string, ids: string[]) => {
+                deleted.push(ids);
+                return { error: deleted.length === 1 ? deleteError : null };
+              },
+            }),
+          };
+        },
+      };
+      mockedAuth.mockResolvedValueOnce({ user: { id: "coach-1" }, supabase } as never);
+      const res = await PATCH(
+        new Request("http://localhost/x", {
+          method: "PATCH",
+          body: JSON.stringify({
+            exercises: [{ exercise_id: EXERCISE_ID, target_sets: 4, target_reps: 8 }],
+          }),
+        }),
+        { params: Promise.resolve({ id: WORKOUT_ID }) }
+      );
+      return { res, deleted };
+    }
+
+    it("não apaga nada se a inserção falhar", async () => {
+      const { res, deleted } = await patchWith({ code: "XX000" });
+      expect(res.status).toBe(500);
+      expect(deleted).toEqual([]);
+    });
+
+    it("apaga só os antigos no sucesso", async () => {
+      const { res, deleted } = await patchWith(null);
+      expect(res.status).toBe(200);
+      expect(deleted).toEqual([["old-1"]]);
+    });
+
+    it("remove os novos se não conseguir apagar os antigos", async () => {
+      const { res, deleted } = await patchWith(null, { message: "boom" });
+      expect(res.status).toBe(500);
+      expect(deleted).toEqual([["old-1"], ["new-1"]]);
+    });
   });
 });

@@ -94,7 +94,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   if (body.data.title !== undefined) updates.title = body.data.title;
   if (body.data.student_id !== undefined) updates.student_id = body.data.student_id;
-  if (body.data.coach_note !== undefined) updates.coach_note = body.data.coach_note;
+  if (body.data.coach_note !== undefined) updates.coach_note = body.data.coach_note || null;
   if (body.data.estimated_minutes !== undefined) updates.estimated_minutes = body.data.estimated_minutes;
   if (body.data.sort_order !== undefined) updates.sort_order = body.data.sort_order;
   if (body.data.is_active !== undefined) updates.is_active = body.data.is_active;
@@ -145,25 +145,14 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   if (body.data.exercises !== undefined) {
+    // Grava os novos antes de apagar os antigos: uma falha no meio não perde o treino.
     const { data: previousItems, error: previousItemsError } = await ctx.supabase
       .from("workout_exercises")
-      .select(
-        "workout_id, exercise_id, sort_order, target_sets, target_reps, target_load_kg, target_rpe, rest_seconds, notes"
-      )
-      .eq("workout_id", id)
-      .order("sort_order", { ascending: true });
+      .select("id")
+      .eq("workout_id", id);
 
     if (previousItemsError) {
       return apiError(500, "WORKOUT_EXERCISES_UPDATE_FAILED", "Não foi possível carregar os exercícios atuais.");
-    }
-
-    const { error: deleteError } = await ctx.supabase
-      .from("workout_exercises")
-      .delete()
-      .eq("workout_id", id);
-
-    if (deleteError) {
-      return apiError(500, "WORKOUT_EXERCISES_UPDATE_FAILED", "Não foi possível atualizar os exercícios.");
     }
 
     const rows = body.data.exercises.map((item, index) => ({
@@ -178,18 +167,31 @@ export async function PATCH(request: Request, context: RouteContext) {
       notes: item.notes ?? null,
     }));
 
-    const { error: insertError } = await ctx.supabase
+    const { data: inserted, error: insertError } = await ctx.supabase
       .from("workout_exercises")
-      .insert(rows);
+      .insert(rows)
+      .select("id");
 
     if (insertError) {
-      if (previousItems && previousItems.length > 0) {
-        await ctx.supabase.from("workout_exercises").insert(previousItems);
-      }
       if (insertError.code === "23503") {
         return apiError(400, "INVALID_EXERCISE", "Um ou mais exercícios informados não existem.");
       }
       return apiError(500, "WORKOUT_EXERCISES_UPDATE_FAILED", "Não foi possível salvar os exercícios.");
+    }
+
+    if (previousItems && previousItems.length > 0) {
+      const { error: deleteError } = await ctx.supabase
+        .from("workout_exercises")
+        .delete()
+        .in("id", previousItems.map((item) => item.id));
+
+      if (deleteError) {
+        await ctx.supabase
+          .from("workout_exercises")
+          .delete()
+          .in("id", (inserted ?? []).map((item) => item.id));
+        return apiError(500, "WORKOUT_EXERCISES_UPDATE_FAILED", "Não foi possível atualizar os exercícios.");
+      }
     }
   }
 
