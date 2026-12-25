@@ -62,7 +62,7 @@ object VittaFormatters {
             .replace('.', ',')
     }
 
-    private val loadInput = Regex("""\d+([.,]\d{0,2})?|[.,]\d{1,2}""")
+    private val loadInput = Regex("""[0-9]+([.,][0-9]{0,2})?|[.,][0-9]{1,2}""")
 
     /** Texto digitado na unidade da pessoa → kg; null se vazio, inválido ou acima do limite. */
     fun parseLoadInput(text: String, unit: WeightUnit): Double? {

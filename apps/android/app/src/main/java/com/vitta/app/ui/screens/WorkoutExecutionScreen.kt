@@ -606,7 +606,7 @@ fun WorkoutExecutionScreen(
 }
 
 /** O que o campo de carga aceita enquanto se digita. */
-private val loadTyping = Regex("""^\d{0,4}([.,]\d{0,2})?$""")
+private val loadTyping = Regex("""^[0-9]{0,4}([.,][0-9]{0,2})?$""")
 
 @Composable
 private fun StepperCard(

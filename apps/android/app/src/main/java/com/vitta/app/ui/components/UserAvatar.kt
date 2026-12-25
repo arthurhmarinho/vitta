@@ -2,7 +2,6 @@ package com.vitta.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -15,9 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,22 +26,11 @@ fun UserAvatar(
     avatarUrl: String?,
     roleAccent: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
-    onClick: (() -> Unit)? = null
+    size: Dp = 36.dp
 ) {
     val initials = computeInitials(name)
-    val touchModifier = if (onClick != null) {
-        modifier
-            .size(maxOf(size, 48.dp))
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Abrir perfil" }
-    } else {
-        modifier.size(size)
-    }
-
     Box(
-        modifier = touchModifier,
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -59,8 +44,7 @@ fun UserAvatar(
             if (!avatarUrl.isNullOrBlank()) {
                 SubcomposeAsyncImage(
                     model = avatarUrl,
-                    // Clicável: quem descreve é o botão.
-                    contentDescription = if (onClick != null) null else name ?: "Perfil",
+                    contentDescription = name ?: "Perfil",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     error = {

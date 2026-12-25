@@ -133,6 +133,8 @@ class WorkoutRepository(
         val refresh = body.refreshToken ?: error("Resposta de login sem refresh token.")
         tokenStorage.saveSession(access, refresh, body.user?.id, body.user?.email ?: email.trim())
         _identity.value = readIdentity()
+        // Sessão expirada limpa o storage sem passar por logout: não herdar o coach anterior.
+        _coach.value = tokenStorage.getCoach()
         val role = fetchAndStoreProfile()
         if (role != "coach") {
             runCatching { refreshWorkouts() }
@@ -171,6 +173,7 @@ class WorkoutRepository(
                     normalizedRole
                 )
                 _identity.value = readIdentity()
+                _coach.value = tokenStorage.getCoach()
                 val resolvedRole = fetchAndStoreProfile()
                 if (resolvedRole != "coach") {
                     runCatching { refreshWorkouts() }
