@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ fun ProfileScreen(
     val pendingCount by repository.observePendingCount().collectAsState(initial = 0)
     val activeSession by repository.observeActiveSession().collectAsState(initial = null)
     val isCoach = repository.isCoach()
+    val coach by repository.coach.collectAsState()
     val roleAccent = if (isCoach) colorScheme.secondary else colorScheme.primary
 
     var fullName by remember { mutableStateOf(repository.currentUserName().orEmpty()) }
@@ -399,6 +401,55 @@ fun ProfileScreen(
 
         // Vínculo com coach (visível para aluno)
         if (!isCoach) {
+            coach?.let { linked ->
+                val coachName = linked.fullName.ifBlank { "Coach" }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Seu coach",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            UserAvatar(
+                                name = coachName,
+                                avatarUrl = linked.avatarUrl,
+                                roleAccent = colorScheme.secondary,
+                                size = 48.dp,
+                                // O nome ao lado já é lido.
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = coachName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                linked.handle?.takeIf { it.isNotBlank() }?.let {
+                                    Text(
+                                        text = "@${it.removePrefix("@")}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -407,7 +458,7 @@ fun ProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Conectar com coach",
+                        text = if (coach != null) "Conectar com outro coach" else "Conectar com coach",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = colorScheme.onSurface
                     )
