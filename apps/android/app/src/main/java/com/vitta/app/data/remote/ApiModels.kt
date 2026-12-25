@@ -149,7 +149,9 @@ data class WorkoutDto(
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("updated_at") val updatedAt: String = "",
     val exercises: List<WorkoutExerciseDto> = emptyList(),
-    val coach: ProfileSummaryDto? = null
+    val coach: ProfileSummaryDto? = null,
+    val student: ProfileSummaryDto? = null,
+    @SerialName("created_at") val createdAt: String = ""
 )
 
 @Serializable
@@ -333,6 +335,27 @@ data class WorkoutExerciseInputDto(
     @SerialName("target_rpe") val targetRpe: Int? = null,
     @SerialName("rest_seconds") val restSeconds: Int? = null,
     val notes: String? = null
+)
+
+/** Corpo do PUT de um exercício: o que vai nulo (omitido) é apagado no servidor. */
+@Serializable
+data class UpdateExerciseRequest(
+    @SerialName("target_sets") val targetSets: Int,
+    @SerialName("target_reps") val targetReps: Int,
+    @SerialName("target_load_kg") val targetLoadKg: Double? = null,
+    @SerialName("target_rpe") val targetRpe: Int? = null,
+    @SerialName("rest_seconds") val restSeconds: Int? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class ExerciseData(
+    val exercise: WorkoutExerciseDto
+)
+
+@Serializable
+data class AssignWorkoutRequest(
+    @SerialName("student_id") val studentId: String
 )
 
 @Serializable

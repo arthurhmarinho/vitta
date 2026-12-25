@@ -1,5 +1,9 @@
 package com.vitta.app
 
+import kotlinx.serialization.json.JsonObject
+import com.vitta.app.data.remote.UpdateExerciseRequest
+import com.vitta.app.data.remote.ExerciseData
+import com.vitta.app.data.remote.AssignWorkoutRequest
 import com.vitta.app.data.local.CachedExerciseEntity
 import com.vitta.app.data.remote.ImportPreviewDto
 import com.vitta.app.data.remote.ImportRequestDto
@@ -598,8 +602,21 @@ private class FakeVittaApi(
     ): Response<ApiResponse<JsonElement>> = throw NotImplementedError()
     override suspend fun updateMe(request: UpdateProfileRequest): Response<ApiResponse<UpdateProfileData>> =
         updateMeHandler(request)
-    override suspend fun getWorkouts(): Response<ApiResponse<WorkoutsData>> =
+    override suspend fun getWorkouts(studentId: String?, templates: Boolean?): Response<ApiResponse<WorkoutsData>> =
         Response.success(ApiResponse(ok = true, data = WorkoutsData()))
+    override suspend fun getWorkout(workoutId: String): Response<ApiResponse<SingleWorkoutData>> =
+        throw NotImplementedError()
+    override suspend fun updateWorkout(workoutId: String, request: JsonObject): Response<ApiResponse<SingleWorkoutData>> =
+        throw NotImplementedError()
+    override suspend fun updateWorkoutExercise(
+        workoutId: String,
+        itemId: String,
+        request: UpdateExerciseRequest
+    ): Response<ApiResponse<ExerciseData>> = throw NotImplementedError()
+    override suspend fun assignWorkout(workoutId: String, request: AssignWorkoutRequest): Response<ApiResponse<SingleWorkoutData>> =
+        throw NotImplementedError()
+    override suspend fun deleteWorkout(workoutId: String): Response<ApiResponse<JsonElement>> =
+        throw NotImplementedError()
     override suspend fun createWorkout(request: CreateWorkoutRequest): Response<ApiResponse<SingleWorkoutData>> =
         throw NotImplementedError()
     override suspend fun getStudents(status: String): Response<ApiResponse<StudentsData>> =
