@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { AlertTriangle, Dumbbell } from "lucide-react";
-import { LoadRpeChart, type LoadRpePoint } from "@/components/charts/load-rpe-chart";
-import { formatKg, saoPauloDate } from "@/lib/format";
+import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { Dumbbell } from "lucide-react";
+import { ProgressExerciseLevel } from "@/components/progress/progress-exercise";
+import { ProgressOverview } from "@/components/progress/progress-overview";
+import { CARD, LevelTitle, ProgressLink, Trail, pendingFocus } from "@/components/progress/progress-parts";
+import { ProgressWorkoutLevel } from "@/components/progress/progress-workout";
 import type { StudentProgressData } from "@/lib/progress";
+import { progressHref, resolveProgressView } from "@/lib/progress-view";
 
 type StudentProgressClientProps = {
   mode: "coach" | "student";
@@ -15,53 +19,41 @@ type StudentProgressClientProps = {
 
 const WEEK_OPTIONS = [4, 8, 12, 520] as const;
 
-function formatDeltaKg(value: number): string {
-  if (value === 0) return "0 kg";
-  const prefix = value > 0 ? "+" : "";
-  return `${prefix}${formatKg(value)}`;
-}
-
-function formatShortDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${day}/${month}`;
-}
-
 export function StudentProgressClient({
   mode,
   progress,
   basePath,
 }: StudentProgressClientProps) {
-  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
-    progress.exercises[0]?.exercise_id ?? ""
-  );
-
-  const selectedExercise =
-    progress.exercises.find((item) => item.exercise_id === selectedExerciseId) ??
-    progress.exercises[0] ??
-    null;
-
+  const searchParams = useSearchParams();
+  const treino = searchParams.get("treino");
+  const exercicio = searchParams.get("exercicio");
+  const view = resolveProgressView(progress, { treino, exercicio });
   const isCoach = mode === "coach";
-  const accent = isCoach ? "blue" : "orange";
+  const { weeks } = progress;
+  const generalHref = progressHref(basePath, { weeks });
 
-  const chartPoints: LoadRpePoint[] = selectedExercise
-    ? selectedExercise.series.map((point) => ({
-        label: point.date_label,
-        loadKg: point.max_load_kg,
-        rpe: point.avg_rpe,
-      }))
-    : [];
+  useEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (target === "title") {
+      window.scrollTo(0, 0);
+      document.getElementById("progress-title")?.focus({ preventScroll: true });
+    } else if (target === "tab") {
+      document.querySelector<HTMLElement>("[data-progress-tab]")?.focus();
+    }
+  }, [treino, exercicio]);
 
-  const suggestionNote =
-    isCoach && selectedExercise?.suggested_next_load_kg !== null
-      ? selectedExercise?.suggested_next_load_kg !== undefined
-        ? `Sugestão: ${formatKg(selectedExercise.suggested_next_load_kg)} — ${selectedExercise.suggestion_reason ?? ""}`
-        : undefined
-      : undefined;
-
-  const highlights = progress.exercises.slice(0, 4);
+  const workout = view.level === "geral" ? null : view.workout;
+  const trail: { label: string; href?: string }[] = [{ label: "Geral", href: generalHref }];
+  if (workout) {
+    trail.push({ label: workout.title, href: progressHref(basePath, { weeks, treino: workout.key }) });
+  } else if (view.level === "exercicio") {
+    trail.push({ label: "Todos os treinos" });
+  }
+  if (view.level === "exercicio") trail.push({ label: view.exercise.name });
+  if (view.level === "ausente") {
+    trail.push({ label: view.missing === "treino" ? "Treino" : "Exercício" });
+  }
 
   return (
     <div className="space-y-6">
@@ -84,7 +76,7 @@ export function StudentProgressClient({
               return (
                 <Link
                   key={w}
-                  href={`${basePath}?weeks=${w}`}
+                  href={progressHref(basePath, { weeks: w, treino, exercicio })}
                   className={`rounded px-2.5 py-1 font-mono tabular-nums transition-colors ${
                     active
                       ? "bg-[var(--app-surface-muted)] font-medium text-[var(--app-fg)]"
@@ -117,202 +109,53 @@ export function StudentProgressClient({
       </div>
 
       {progress.exercises.length === 0 ? (
-        <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-6 py-14 text-center">
+        <section className={`${CARD} px-6 py-14 text-center`}>
           <p className="text-sm font-medium text-[var(--app-fg)]">
             Nenhuma sessão concluída neste período
           </p>
           <p className="mx-auto mt-1.5 max-w-md text-xs text-[var(--app-fg-muted)]">
             Assim que {isCoach ? "o aluno sincronizar o primeiro treino" : "você sincronizar seu primeiro treino"} pelo app Android, os gráficos de Carga × PSE e o caderno aparecerão aqui.
           </p>
+          {treino || exercicio ? (
+            <ProgressLink href={generalHref} className="mt-3 inline-block text-xs font-medium underline">
+              Voltar ao Geral
+            </ProgressLink>
+          ) : null}
         </section>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
-            {selectedExercise ? (
-              <>
-                <LoadRpeChart
-                  title={selectedExercise.name}
-                  points={chartPoints}
-                  accent={accent}
-                  comparison={`${formatKg(selectedExercise.first_load_kg)} → ${formatKg(selectedExercise.latest_load_kg)}`}
-                  summaryDelta={formatDeltaKg(selectedExercise.delta_kg)}
-                  footerNote={suggestionNote}
-                  headerTabs={progress.exercises.map((exercise) => {
-                    const active = exercise.exercise_id === selectedExercise.exercise_id;
-                    return (
-                      <button
-                        key={exercise.exercise_id}
-                        type="button"
-                        onClick={() => setSelectedExerciseId(exercise.exercise_id)}
-                        className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? "bg-[var(--app-surface-muted)] text-[var(--app-fg)]"
-                            : "text-[var(--app-fg-muted)] hover:text-[var(--app-fg)]"
-                        }`}
-                      >
-                        {exercise.name}
-                      </button>
-                    );
-                  })}
-                />
-
-                <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]">
-                  <div className="flex items-center justify-between border-b border-[var(--app-border)] px-5 py-3">
-                    <h2 className="text-sm font-semibold">Caderno do exercício</h2>
-                    <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
-                      {selectedExercise.sessions_count}{" "}
-                      {selectedExercise.sessions_count === 1 ? "sessão" : "sessões"}
-                    </span>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[var(--app-border)] text-[var(--app-fg-muted)]">
-                        <tr>
-                          <th className="px-5 py-2.5 font-medium">Data</th>
-                          <th className="px-3 py-2.5 font-medium">Carga máx.</th>
-                          <th className="px-3 py-2.5 font-medium">Séries (carga × reps · PSE)</th>
-                          <th className="px-3 py-2.5 font-medium">PSE médio</th>
-                          <th className="px-5 py-2.5 font-medium">Notas</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--app-border)]">
-                        {selectedExercise.series
-                          .slice()
-                          .reverse()
-                          .map((entry) => {
-                            const notes = entry.sets
-                              .map((s) => s.notes)
-                              .filter((n): n is string => Boolean(n))
-                              .join(" · ");
-                            return (
-                              <tr key={entry.session_id}>
-                                <td className="whitespace-nowrap px-5 py-3 font-mono tabular-nums text-[var(--app-fg)]">
-                                  {entry.date_label}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono font-medium tabular-nums text-[var(--app-fg)]">
-                                  {formatKg(entry.max_load_kg)}
-                                </td>
-                                <td className="px-3 py-3">
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {entry.sets.map((set) => (
-                                      <span
-                                        key={set.set_number}
-                                        className="rounded border border-[var(--app-border)] bg-[var(--app-bg)] px-2 py-0.5 font-mono tabular-nums text-[var(--app-fg)]"
-                                      >
-                                        {set.set_number}ª {formatKg(set.load_kg)} × {set.reps || "—"}
-                                        {set.rpe !== null ? ` · PSE ${set.rpe}` : ""}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums text-[var(--app-fg-muted)]">
-                                  {entry.avg_rpe !== null
-                                    ? entry.avg_rpe.toFixed(1).replace(".", ",")
-                                    : "—"}
-                                </td>
-                                <td className="px-5 py-3 text-[var(--app-fg-muted)]">
-                                  {notes || "—"}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </>
-            ) : null}
-          </div>
-
-          <aside className="space-y-5 lg:col-span-4">
-            <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold">Consistência (4 semanas)</h2>
-                <span className="font-mono text-xs text-[var(--app-fg-muted)] tabular-nums">
-                  {progress.consistency.completed_sessions} de{" "}
-                  {progress.consistency.target_sessions}
-                </span>
-              </div>
-
-              <div className="mt-4 grid grid-cols-7 gap-1.5">
-                {progress.consistency.days.map((day) => (
-                  <div
-                    key={day.date}
-                    title={`${formatShortDate(day.date)}${day.done ? " — treino concluído" : ""}`}
-                    className={`aspect-square rounded-[4px] ${
-                      day.done
-                        ? isCoach
-                          ? "bg-vitta-blue"
-                          : "bg-vitta-orange"
-                        : "bg-[var(--app-surface-muted)]"
-                    }`}
-                  />
-                ))}
-              </div>
-              <p className="mt-3 text-[11px] text-[var(--app-fg-muted)]">
-                Últimos 28 dias em ordem cronológica.
+        <div className="space-y-4">
+          <Trail items={trail} />
+          {view.level === "geral" ? (
+            <ProgressOverview progress={progress} basePath={basePath} isCoach={isCoach} />
+          ) : view.level === "treino" ? (
+            <ProgressWorkoutLevel key={view.workout.key} workout={view.workout} weeks={weeks} basePath={basePath} />
+          ) : view.level === "exercicio" ? (
+            <ProgressExerciseLevel
+              progress={progress}
+              workout={view.workout}
+              exercise={view.exercise}
+              basePath={basePath}
+              isCoach={isCoach}
+            />
+          ) : (
+            <section className={`${CARD} space-y-3 px-6 py-10 text-center`}>
+              <LevelTitle>
+                {view.missing === "treino"
+                  ? "Este treino não tem sessões neste período."
+                  : "Este exercício não tem sessões neste período."}
+              </LevelTitle>
+              <p className="flex flex-wrap justify-center gap-4 text-xs font-medium">
+                {weeks !== 520 ? (
+                  <Link href={progressHref(basePath, { weeks: 520, treino, exercicio })} className="underline">
+                    Ver &quot;Tudo&quot;
+                  </Link>
+                ) : null}
+                <ProgressLink href={generalHref} className="underline">
+                  Voltar ao Geral
+                </ProgressLink>
               </p>
             </section>
-
-            <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-              <h2 className="text-sm font-semibold">Destaques de carga</h2>
-              <ul className="mt-3 divide-y divide-[var(--app-border)]">
-                {highlights.map((item) => (
-                  <li
-                    key={item.exercise_id}
-                    className="flex items-center justify-between gap-3 py-2.5 text-xs first:pt-0 last:pb-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedExerciseId(item.exercise_id)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate font-medium text-[var(--app-fg)] hover:underline">
-                        {item.name}
-                      </p>
-                      <p className="font-mono text-[11px] text-[var(--app-fg-muted)] tabular-nums">
-                        {formatKg(item.first_load_kg)} → {formatKg(item.latest_load_kg)}
-                      </p>
-                    </button>
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
-                        item.delta_kg > 0
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                          : "bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]"
-                      }`}
-                    >
-                      {formatDeltaKg(item.delta_kg)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {progress.recent_alerts.length > 0 ? (
-              <section className="rounded-xl border border-[var(--app-border)] border-l-2 border-l-vitta-orange bg-[var(--app-surface)] p-5">
-                <div className="flex items-center gap-1.5 text-sm font-semibold">
-                  <AlertTriangle className="h-4 w-4 text-vitta-orange" />
-                  <h2>Alertas de dor</h2>
-                </div>
-                <ul className="mt-3 space-y-2.5 text-xs">
-                  {progress.recent_alerts.map((alert) => (
-                    <li key={alert.session_id} className="space-y-0.5">
-                      <p className="font-medium text-[var(--app-fg)]">
-                        {alert.title} ·{" "}
-                        <span className="font-mono font-normal text-[var(--app-fg-muted)] tabular-nums">
-                          {formatShortDate(saoPauloDate(new Date(alert.started_at)))}
-                        </span>
-                      </p>
-                      <p className="text-[var(--app-fg-muted)]">
-                        {alert.pain_note ?? "Sinalizado sem observação adicional."}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-          </aside>
+          )}
         </div>
       )}
     </div>
