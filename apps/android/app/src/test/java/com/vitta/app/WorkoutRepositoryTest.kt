@@ -15,6 +15,8 @@ import com.vitta.app.data.local.WorkoutDao
 import com.vitta.app.data.remote.ApiResponse
 import com.vitta.app.data.remote.AuthSessionResponse
 import com.vitta.app.data.remote.AuthUserDto
+import com.vitta.app.data.remote.CoachDto
+import com.vitta.app.data.remote.NetworkClientFactory
 import com.vitta.app.data.remote.CreateInviteRequest
 import com.vitta.app.data.remote.CreateWorkoutRequest
 import com.vitta.app.data.remote.ExerciseSummaryDto
@@ -407,6 +409,77 @@ class WorkoutRepositoryTest {
         assertEquals(null, tokenStorage.getWeeklyGoal())
     }
 
+    @Test
+    fun `coach is stored, survives failures, follows the API and is cleared on logout`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val profile = ProfileDto(id = "user-1", role = "student", fullName = "Aluno")
+        val coach = CoachDto(id = "c-1", fullName = "Coach Carlos", handle = "carlos")
+        var online = true
+        var linked: CoachDto? = coach
+        val api = FakeVittaApi(meHandler = {
+            if (online) {
+                Response.success(ApiResponse(ok = true, data = MeData(AuthUserDto("user-1"), profile, coach = linked)))
+            } else {
+                Response.error(500, "{}".toResponseBody())
+            }
+        })
+        val repo = WorkoutRepository(FakeWorkoutDao(), FakeSessionDao(), FakeAuthApi(), api, tokenStorage)
+
+        repo.fetchAndStoreProfile()
+        assertEquals(coach, repo.coach.value)
+        assertEquals(coach, tokenStorage.getCoach())
+
+        online = false
+        repo.fetchAndStoreProfile()
+        assertEquals(coach, repo.coach.value)
+
+        online = true
+        linked = null
+        repo.fetchAndStoreProfile()
+        assertEquals(null, repo.coach.value)
+        assertEquals(null, tokenStorage.getCoach())
+
+        linked = coach
+        repo.fetchAndStoreProfile()
+        repo.logout()
+        assertEquals(null, repo.coach.value)
+        assertEquals(null, tokenStorage.getCoach())
+    }
+
+    @Test
+    fun `identity follows updateProfile and logout`() = runTest {
+        val api = FakeVittaApi(updateMeHandler = {
+            val profile = ProfileDto(id = "user-1", role = "student", fullName = "Novo Nome", handle = "novo")
+            Response.success(ApiResponse(ok = true, data = UpdateProfileData(profile)))
+        })
+        val repo = createRepository(FakeWorkoutDao(), FakeSessionDao(), api)
+        assertEquals("Aluno", repo.identity.value.name)
+
+        repo.updateProfile(fullName = "Novo Nome").getOrThrow()
+        assertEquals("Novo Nome", repo.identity.value.name)
+        assertEquals("novo", repo.identity.value.handle)
+
+        repo.logout()
+        assertEquals(null, repo.identity.value.name)
+        assertEquals(null, repo.identity.value.email)
+    }
+
+    @Test
+    fun `saveSet keeps load and reps inside the API limits`() = runTest {
+        val repo = createRepository(FakeWorkoutDao(), FakeSessionDao(), FakeVittaApi())
+        val set = repo.saveSet("s", "ex-1", 1, 1500.0, 300, 8, null)
+        assertEquals(1000.0, set.loadKg, 0.0)
+        assertEquals(200, set.reps)
+    }
+
+    @Test
+    fun `MeData without coach is still read`() {
+        val me = NetworkClientFactory.json.decodeFromString<MeData>(
+            """{"user":{"id":"u"},"profile":{"id":"u","role":"student"}}"""
+        )
+        assertEquals(null, me.coach)
+    }
+
     private fun createRepository(
         workoutDao: WorkoutDao,
         sessionDao: SessionDao,
@@ -445,6 +518,11 @@ private class FakeTokenStorage : TokenStorage {
     override fun saveWeeklyGoal(goal: Int?) {
         weeklyGoal = goal
     }
+    private var coach: CoachDto? = null
+    override fun getCoach() = coach
+    override fun saveCoach(coach: CoachDto?) {
+        this.coach = coach
+    }
     override fun saveSession(
         accessToken: String,
         refreshToken: String,
@@ -475,6 +553,9 @@ private class FakeTokenStorage : TokenStorage {
     override fun clear() {
         access = null
         refresh = null
+        email = null
+        name = null
+        coach = null
         handle = null
         avatarUrl = null
         role = null

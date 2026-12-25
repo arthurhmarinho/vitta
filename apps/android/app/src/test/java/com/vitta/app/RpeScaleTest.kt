@@ -1,8 +1,10 @@
 package com.vitta.app
 
+import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.util.RpeScale
 import com.vitta.app.util.VittaFormatters
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +32,25 @@ class RpeScaleTest {
         assertEquals("42,5", VittaFormatters.formatLoadKg(42.5))
         assertEquals("0", VittaFormatters.formatLoadKg(0.0))
         assertEquals("100 kg", VittaFormatters.formatLoadWithUnit(100.0))
+    }
+
+    @Test
+    fun `formato de carga guarda 2 casas em kg e 1 em lb`() {
+        assertEquals("81,25", VittaFormatters.formatLoadKg(81.25))
+        assertEquals("45", VittaFormatters.formatLoadValue(20.41, WeightUnit.LB))
+        assertEquals("2204,6", VittaFormatters.formatLoadValue(1000.0, WeightUnit.LB))
+    }
+
+    @Test
+    fun `parseLoadInput devolve kg ou null`() {
+        fun kg(text: String) = VittaFormatters.parseLoadInput(text, WeightUnit.KG)
+        assertEquals(81.25, kg("81,25")!!, 0.0001)
+        assertEquals(81.25, kg("81.25")!!, 0.0001)
+        assertEquals(40.0, kg("40,")!!, 0.0001)
+        assertEquals(1000.0, kg("1000")!!, 0.0001)
+        listOf("", ",", "abc", "1.000", "-5", "1000,01").forEach { assertNull(it, kg(it)) }
+        assertEquals(999.99, VittaFormatters.parseLoadInput("2204,6", WeightUnit.LB)!!, 0.01)
+        assertNull(VittaFormatters.parseLoadInput("2204,7", WeightUnit.LB))
     }
 
     @Test

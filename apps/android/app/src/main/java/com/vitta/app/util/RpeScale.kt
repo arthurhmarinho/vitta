@@ -1,6 +1,7 @@
 package com.vitta.app.util
 
 import com.vitta.app.data.local.WeightUnit
+import java.math.RoundingMode
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -10,7 +11,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 object RpeScale {
     private val descriptions = mapOf(
@@ -34,6 +34,12 @@ object RpeScale {
     fun shortDescription(rpe: Int): String = descriptions[rpe] ?: ""
 }
 
+/** Faixas que a API aceita numa série. */
+object SetLimits {
+    const val MAX_LOAD_KG = 1000.0
+    const val MAX_REPS = 200
+}
+
 object VittaFormatters {
     private val ptBr = Locale("pt", "BR")
     private val dayHeaderFormatter = DateTimeFormatter.ofPattern("EEE dd.MM", ptBr)
@@ -47,13 +53,22 @@ object VittaFormatters {
     }
 
     fun formatLoadValue(loadKg: Double, unit: WeightUnit = WeightUnit.KG): String {
-        val converted = convertFromKg(loadKg, unit)
-        val rounded = (converted * 100.0).roundToLong() / 100.0
-        return if (abs(rounded % 1.0) < 0.001) {
-            rounded.toLong().toString()
-        } else {
-            String.format(ptBr, "%.1f", rounded).replace(".", ",")
-        }
+        // Em lb, 1 casa: 45 lb voltaria do banco (2 casas em kg) como 45,01.
+        val decimals = if (unit == WeightUnit.KG) 2 else 1
+        return convertFromKg(loadKg, unit).toBigDecimal()
+            .setScale(decimals, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+            .replace('.', ',')
+    }
+
+    private val loadInput = Regex("""\d+([.,]\d{0,2})?|[.,]\d{1,2}""")
+
+    /** Texto digitado na unidade da pessoa → kg; null se vazio, inválido ou acima do limite. */
+    fun parseLoadInput(text: String, unit: WeightUnit): Double? {
+        if (!loadInput.matches(text)) return null
+        val kg = convertToKg(text.replace(',', '.').toDouble(), unit)
+        return kg.takeIf { it <= SetLimits.MAX_LOAD_KG }
     }
 
     fun formatLoadKg(loadKg: Double): String = formatLoadValue(loadKg, WeightUnit.KG)

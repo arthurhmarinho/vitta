@@ -15,6 +15,7 @@ interface TokenStorage {
     fun getUserAvatarUrl(): String?
     fun getUserRole(): String?
     fun getWeeklyGoal(): Int?
+    fun getCoach(): CoachDto?
     fun saveSession(
         accessToken: String,
         refreshToken: String,
@@ -28,6 +29,7 @@ interface TokenStorage {
     fun saveUserAvatarUrl(avatarUrl: String?)
     fun saveUserRole(role: String)
     fun saveWeeklyGoal(goal: Int?)
+    fun saveCoach(coach: CoachDto?)
     fun clear()
     fun hasSession(): Boolean = !getAccessToken().isNullOrBlank()
 }
@@ -95,6 +97,18 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         }
     }
 
+    override fun getCoach(): CoachDto? = prefs.getString(KEY_COACH, null)?.let {
+        runCatching { NetworkClientFactory.json.decodeFromString<CoachDto>(it) }.getOrNull()
+    }
+
+    override fun saveCoach(coach: CoachDto?) {
+        prefs.edit().apply {
+            if (coach == null) remove(KEY_COACH)
+            else putString(KEY_COACH, NetworkClientFactory.json.encodeToString(CoachDto.serializer(), coach))
+            apply()
+        }
+    }
+
     override fun clear() {
         prefs.edit().clear().apply()
     }
@@ -110,6 +124,7 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         const val KEY_USER_AVATAR_URL = "user_avatar_url"
         const val KEY_USER_ROLE = "user_role"
         const val KEY_WEEKLY_GOAL = "weekly_goal"
+        const val KEY_COACH = "coach"
 
         fun createPreferences(context: Context): SharedPreferences {
             return runCatching {

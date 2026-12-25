@@ -9,6 +9,7 @@ import com.vitta.app.data.local.SessionDao
 import com.vitta.app.data.local.SyncStatus
 import com.vitta.app.data.local.WorkoutDao
 import com.vitta.app.data.remote.ApiResponse
+import com.vitta.app.data.remote.CoachDto
 import com.vitta.app.data.remote.NetworkClientFactory
 import com.vitta.app.data.remote.ProfileDto
 import com.vitta.app.data.remote.RedeemInviteRequest
@@ -25,6 +26,7 @@ import com.vitta.app.data.remote.TokenStorage
 import com.vitta.app.data.remote.UpdateProfileRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
+import com.vitta.app.util.SetLimits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +49,14 @@ data class SessionSummary(
     val workoutExercises: List<CachedWorkoutExerciseEntity>
 )
 
+/** Quem está logado, como os topos mostram. */
+data class UserIdentity(
+    val name: String?,
+    val handle: String?,
+    val email: String?,
+    val avatarUrl: String?
+)
+
 class WorkoutRepository(
     private val workoutDao: WorkoutDao,
     private val sessionDao: SessionDao,
@@ -59,6 +69,21 @@ class WorkoutRepository(
 
     /** Meta definida pelo coach; null sem vínculo. Persistida para uso offline. */
     val weeklyGoal: StateFlow<Int?> = _weeklyGoal.asStateFlow()
+
+    private val _coach = MutableStateFlow(tokenStorage.getCoach())
+
+    /** Coach vinculado; null sem vínculo. Persistido para uso offline. */
+    val coach: StateFlow<CoachDto?> = _coach.asStateFlow()
+
+    private val _identity = MutableStateFlow(readIdentity())
+    val identity: StateFlow<UserIdentity> = _identity.asStateFlow()
+
+    private fun readIdentity() = UserIdentity(
+        name = tokenStorage.getUserName(),
+        handle = tokenStorage.getUserHandle(),
+        email = tokenStorage.getUserEmail(),
+        avatarUrl = tokenStorage.getUserAvatarUrl()
+    )
 
     fun observeWorkouts(): Flow<List<CachedWorkoutEntity>> = workoutDao.observeWorkouts()
 
@@ -107,6 +132,7 @@ class WorkoutRepository(
         val access = body?.accessToken ?: error("Resposta de login sem token.")
         val refresh = body.refreshToken ?: error("Resposta de login sem refresh token.")
         tokenStorage.saveSession(access, refresh, body.user?.id, body.user?.email ?: email.trim())
+        _identity.value = readIdentity()
         val role = fetchAndStoreProfile()
         if (role != "coach") {
             runCatching { refreshWorkouts() }
@@ -144,6 +170,7 @@ class WorkoutRepository(
                     fullName.trim(),
                     normalizedRole
                 )
+                _identity.value = readIdentity()
                 val resolvedRole = fetchAndStoreProfile()
                 if (resolvedRole != "coach") {
                     runCatching { refreshWorkouts() }
@@ -161,6 +188,8 @@ class WorkoutRepository(
         }
         tokenStorage.clear()
         _weeklyGoal.value = null
+        _coach.value = null
+        _identity.value = readIdentity()
         workoutDao.replaceAll(emptyList(), emptyList())
         workoutDao.clearExerciseNames()
         sessionDao.clearAllSessions()
@@ -176,6 +205,8 @@ class WorkoutRepository(
                     storeProfile(profile)
                     tokenStorage.saveWeeklyGoal(data.weeklyGoal)
                     _weeklyGoal.value = data.weeklyGoal
+                    tokenStorage.saveCoach(data.coach)
+                    _coach.value = data.coach
                     if (profile.role == "coach" || profile.role == "student") {
                         return profile.role
                     }
@@ -219,6 +250,7 @@ class WorkoutRepository(
         if (profile.role == "coach" || profile.role == "student") {
             tokenStorage.saveUserRole(profile.role)
         }
+        _identity.value = readIdentity()
     }
 
     suspend fun refreshWorkouts(): Result<List<CachedWorkoutEntity>> = runCatching {
@@ -366,8 +398,9 @@ class WorkoutRepository(
             sessionId = sessionId,
             exerciseId = exerciseId,
             setNumber = setNumber,
-            loadKg = loadKg.coerceAtLeast(0.0),
-            reps = reps.coerceAtLeast(0),
+            // Fora da faixa a API recusa o lote inteiro e a sincronização trava.
+            loadKg = loadKg.coerceIn(0.0, SetLimits.MAX_LOAD_KG),
+            reps = reps.coerceIn(0, SetLimits.MAX_REPS),
             rpe = rpe?.takeIf { it in 1..10 },
             notes = notes?.trim()?.takeIf { it.isNotEmpty() },
             performedAt = Instant.now().toString()
