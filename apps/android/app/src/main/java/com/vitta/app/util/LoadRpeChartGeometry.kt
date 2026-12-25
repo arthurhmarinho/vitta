@@ -2,6 +2,7 @@ package com.vitta.app.util
 
 import com.vitta.app.data.local.WeightUnit
 import kotlin.math.abs
+import kotlin.math.floor
 
 data class LoadRpePoint(
     val sessionId: String,
@@ -18,7 +19,7 @@ data class ChartCoordinate(
 data class ChartBounds(
     val minLoad: Double,
     val maxLoad: Double,
-    val minRpe: Double = 5.0,
+    val minRpe: Double = 6.0,
     val maxRpe: Double = 10.0
 )
 
@@ -37,7 +38,8 @@ object LoadRpeChartGeometry {
         return ChartBounds(
             minLoad = minLoad,
             maxLoad = if (maxLoad <= minLoad) minLoad + 10.0 else maxLoad,
-            minRpe = 5.0,
+            // Mesma regra da web: PSE baixo não pode ser desenhado como 6.
+            minRpe = minOf(6.0, points.mapNotNull { it.avgRpe }.minOfOrNull { floor(it / 2) * 2 } ?: 6.0),
             maxRpe = 10.0
         )
     }

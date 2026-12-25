@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vitta.app.data.local.WeightUnit
@@ -54,6 +54,7 @@ import com.vitta.app.util.LoadRpePoint
 import com.vitta.app.util.VittaFormatters
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoadRpeLineChart(
     exerciseName: String,
@@ -67,12 +68,6 @@ fun LoadRpeLineChart(
     var showRpe by remember { mutableStateOf(true) }
     var selectedIndex by remember(exerciseName, points.size) {
         mutableIntStateOf((points.size - 1).coerceAtLeast(0))
-    }
-
-    LaunchedEffect(points.size) {
-        if (selectedIndex >= points.size) {
-            selectedIndex = (points.size - 1).coerceAtLeast(0)
-        }
     }
 
     val safeIndex = selectedIndex.coerceIn(0, (points.size - 1).coerceAtLeast(0))
@@ -113,14 +108,12 @@ fun LoadRpeLineChart(
                     Text(
                         text = exerciseName,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = colorScheme.onSurface
                     )
                     if (points.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val rangeText = if (points.size >= 2) {
@@ -136,8 +129,9 @@ fun LoadRpeLineChart(
                                 color = colorScheme.onSurfaceVariant
                             )
                             if (points.size >= 2 && kotlin.math.abs(totalDeltaKg) > 0.01) {
-                                val deltaColor = if (totalDeltaKg > 0) positiveFg else colorScheme.error
-                                val deltaBg = if (totalDeltaKg > 0) positiveBg else colorScheme.error.copy(alpha = 0.12f)
+                                // Queda de carga não é erro (pode ser semana leve): tom neutro.
+                                val deltaColor = if (totalDeltaKg > 0) positiveFg else colorScheme.onSurfaceVariant
+                                val deltaBg = if (totalDeltaKg > 0) positiveBg else colorScheme.surfaceVariant
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = deltaBg
@@ -318,18 +312,16 @@ fun LoadRpeLineChart(
                         }
                     }
 
-                    // X-axis date labels (at most 5 evenly spaced)
-                    val labelIndices = when {
-                        points.size <= 5 -> points.indices.toList()
-                        else -> listOf(
-                            0,
-                            (points.size - 1) / 3,
-                            ((points.size - 1) * 2) / 3,
-                            points.size - 1
-                        ).distinct()
+                    // Datas no eixo X: até 5, menos quando o ano as deixa largas.
+                    val labelWidth = points.maxOf { xPaint.measureText(it.dateLabel) }
+                    val slots = ((right - left) / (labelWidth * 1.25f)).toInt().coerceIn(2, 5)
+                    val labelIndices = if (points.size <= slots) {
+                        points.indices.toList()
+                    } else {
+                        (0 until slots).map { it * (points.size - 1) / (slots - 1) }.distinct()
                     }
                     labelIndices.forEach { idx ->
-                        val x = loadCoords[idx].x
+                        val x = loadCoords[idx].x.coerceIn(labelWidth / 2, size.width - labelWidth / 2)
                         drawContext.canvas.nativeCanvas.drawText(
                             points[idx].dateLabel,
                             x,
@@ -455,7 +447,7 @@ fun LoadRpeLineChart(
                             " (${VittaFormatters.formatDeltaWithUnit(it, weightUnit)})"
                         }.orEmpty()
                         val rpePart = selectedPoint.avgRpe?.let {
-                            " · PSE ${VittaFormatters.formatLoadKg(it)}"
+                            " · PSE ${VittaFormatters.formatRpe(it)}"
                         }.orEmpty()
                         Text(
                             text = "${selectedPoint.dateLabel} · ${
@@ -463,8 +455,6 @@ fun LoadRpeLineChart(
                             }$deltaPart$rpePart",
                             style = MaterialTheme.typography.labelMedium,
                             color = colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
