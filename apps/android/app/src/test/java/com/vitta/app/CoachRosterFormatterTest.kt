@@ -2,9 +2,10 @@ package com.vitta.app
 
 import com.vitta.app.util.BuilderExerciseDraft
 import com.vitta.app.util.CoachRosterFormatter
+import com.vitta.app.util.PrescriptionDraft
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -97,41 +98,29 @@ class CoachRosterFormatterTest {
 
     @Test
     fun validatesWorkoutBuilderDraft() {
-        val validExercise = BuilderExerciseDraft(
-            exerciseId = "ex-1",
-            name = "Agachamento livre",
-            targetSets = 4,
-            targetReps = 8,
-            targetLoadKg = 80.0,
-            targetRpe = 8
-        )
+        val valid = BuilderExerciseDraft(exerciseId = "ex-1", name = "Agachamento livre")
+        fun check(
+            title: String = "Inferiores A",
+            exercises: List<BuilderExerciseDraft> = listOf(valid),
+            note: String = "",
+            minutes: String = ""
+        ) = CoachRosterFormatter.validateWorkoutDraft(title, exercises, note, minutes)
 
-        assertNotNull(CoachRosterFormatter.validateWorkoutDraft("A", listOf(validExercise)))
-        assertNotNull(CoachRosterFormatter.validateWorkoutDraft("Inferiores A", emptyList()))
-        assertNotNull(
-            CoachRosterFormatter.validateWorkoutDraft(
-                "Inferiores A",
-                listOf(validExercise.copy(targetSets = 0))
-            )
-        )
-        assertNotNull(
-            CoachRosterFormatter.validateWorkoutDraft(
-                "Inferiores A",
-                listOf(validExercise.copy(targetReps = 120))
-            )
-        )
-        assertNotNull(
-            CoachRosterFormatter.validateWorkoutDraft(
-                "Inferiores A",
-                listOf(validExercise.copy(targetRpe = 11))
-            )
-        )
-        assertNotNull(
-            CoachRosterFormatter.validateWorkoutDraft(
-                "Inferiores A",
-                listOf(validExercise.copy(targetLoadKg = -5.0))
-            )
-        )
-        assertNull(CoachRosterFormatter.validateWorkoutDraft("Inferiores A", listOf(validExercise)))
+        // Os limites da API: título de 1 a 120, recado até 500, 5 a 300 min, 1 a 30 exercícios.
+        assertTrue(check(title = "A").isSuccess)
+        assertTrue(check(title = "a".repeat(120), note = "n".repeat(500), minutes = "300").isSuccess)
+        assertTrue(check(exercises = List(30) { valid }, minutes = "5").isSuccess)
+        assertTrue(check(exercises = listOf(valid.copy(prescription = PrescriptionDraft(sets = "30")))).isSuccess)
+        assertTrue(check(title = " ").isFailure)
+        assertTrue(check(title = "a".repeat(121)).isFailure)
+        assertTrue(check(note = "n".repeat(501)).isFailure)
+        assertTrue(check(minutes = "4").isFailure)
+        assertTrue(check(minutes = "301").isFailure)
+        assertTrue(check(exercises = emptyList()).isFailure)
+        assertTrue(check(exercises = List(31) { valid }).isFailure)
+
+        val bad = check(exercises = listOf(valid.copy(prescription = PrescriptionDraft(load = "1.2.3"))))
+        assertTrue(bad.exceptionOrNull()!!.message!!.startsWith("Agachamento livre · Carga"))
+        assertNull(check().getOrThrow().estimatedMinutes)
     }
 }

@@ -1,6 +1,18 @@
 package com.vitta.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vitta.app.data.local.WeightUnit
+import com.vitta.app.data.remote.WorkoutDto
+import com.vitta.app.ui.components.ConfirmDialog
+import com.vitta.app.ui.components.PrescriptionFields
+import com.vitta.app.ui.components.coachFieldColors
+import com.vitta.app.util.prescriptionDraft
+import kotlinx.coroutines.Job
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,7 +51,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -48,7 +59,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,65 +69,176 @@ import androidx.compose.ui.unit.dp
 import com.vitta.app.data.remote.CreateWorkoutRequest
 import com.vitta.app.data.remote.ExerciseDto
 import com.vitta.app.data.remote.StudentRosterDto
-import com.vitta.app.data.remote.WorkoutExerciseInputDto
 import com.vitta.app.data.repository.CoachRepository
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.BuilderExerciseDraft
 import com.vitta.app.util.CoachRosterFormatter
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CoachWorkoutBuilderScreen(
-    coachRepository: CoachRepository,
-    initialStudentId: String? = null,
-    onBack: () -> Unit,
-    onSaved: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    val colorScheme = MaterialTheme.colorScheme
+data class BuilderForm(
+    val studentId: String?,
+    val title: String = "",
+    val minutes: String = "50",
+    val note: String = "",
+    val exercises: List<BuilderExerciseDraft> = emptyList()
+)
 
-    var students by remember { mutableStateOf<List<StudentRosterDto>>(emptyList()) }
-    var selectedStudentId by remember { mutableStateOf(initialStudentId) }
-    var title by remember { mutableStateOf("") }
-    var estimatedMinutesText by remember { mutableStateOf("50") }
-    var coachNote by remember { mutableStateOf("") }
-    var draftExercises by remember { mutableStateOf<List<BuilderExerciseDraft>>(emptyList()) }
+/** Estado do montador: novo treino, ou edição quando há [workoutId]. Sobrevive à rotação. */
+class CoachBuilderViewModel(
+    private val repository: CoachRepository,
+    initialStudentId: String?,
+    val workoutId: String?,
+    val weightUnit: WeightUnit
+) : ViewModel() {
+    private var initial = BuilderForm(initialStudentId)
+    var form by mutableStateOf(initial)
+    val dirty: Boolean get() = form != initial
 
-    var showExercisePicker by remember { mutableStateOf(false) }
-    var catalogExercises by remember { mutableStateOf<List<ExerciseDto>>(emptyList()) }
-    var searchQuery by remember { mutableStateOf("") }
-    var isLoadingCatalog by remember { mutableStateOf(false) }
+    var students by mutableStateOf<List<StudentRosterDto>>(emptyList())
+        private set
+    var recipientName by mutableStateOf<String?>(null)
+        private set
+    var loaded by mutableStateOf(workoutId == null)
+        private set
+    var loadError by mutableStateOf<String?>(null)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+    var saved by mutableStateOf<WorkoutDto?>(null)
+        private set
 
-    var isSaving by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var catalog by mutableStateOf<List<ExerciseDto>>(emptyList())
+        private set
+    var query by mutableStateOf("")
+        private set
+    var loadingCatalog by mutableStateOf(false)
+        private set
+    private var searchJob: Job? = null
 
-    LaunchedEffect(Unit) {
-        coachRepository.getStudents("active")
-            .onSuccess { list -> students = list }
+    init {
+        viewModelScope.launch {
+            repository.getStudents("active").onSuccess { students = it }
+        }
+        load()
     }
 
-    fun loadExercises(query: String) {
-        isLoadingCatalog = true
-        scope.launch {
-            coachRepository.getExercises(query)
-                .onSuccess { catalogExercises = it }
-                .onFailure { errorMessage = it.message ?: "Erro ao carregar exercícios." }
-            isLoadingCatalog = false
+    fun load() {
+        val id = workoutId ?: return
+        loadError = null
+        viewModelScope.launch {
+            repository.getWorkout(id)
+                .onSuccess { workout ->
+                    initial = BuilderForm(
+                        studentId = workout.studentId,
+                        title = workout.title,
+                        minutes = workout.estimatedMinutes?.toString().orEmpty(),
+                        note = workout.coachNote.orEmpty(),
+                        exercises = workout.exercises.map {
+                            BuilderExerciseDraft(
+                                exerciseId = it.exerciseId,
+                                name = it.exercise?.name ?: "Exercício",
+                                prescription = prescriptionDraft(it, weightUnit),
+                                originalLoadKg = it.targetLoadKg
+                            )
+                        }
+                    )
+                    form = initial
+                    recipientName = workout.student?.fullName
+                    loaded = true
+                }
+                .onFailure { loadError = it.message ?: "Não foi possível carregar o treino." }
         }
     }
 
-    val selectedStudent = students.find { it.studentId == selectedStudentId }
-    val selectedName = selectedStudent?.profile?.fullName?.trim()?.substringBefore(" ")
-    val headerTitle = if (selectedName != null) {
-        title.ifBlank { "Montar treino" }
-    } else {
-        "Novo treino"
+    fun search(text: String) {
+        query = text
+        loadingCatalog = true
+        searchJob?.cancel() // resposta atrasada não substitui a mais nova
+        searchJob = viewModelScope.launch {
+            repository.getExercises(text)
+                .onSuccess { catalog = it }
+                .onFailure { error = it.message ?: "Erro ao carregar exercícios." }
+            loadingCatalog = false
+        }
     }
-    val ctaLabel = if (selectedName != null) {
-        "Enviar para $selectedName"
-    } else {
-        "Salvar template"
+
+    fun save() {
+        if (saving) return
+        val current = form
+        val valid = CoachRosterFormatter.validateWorkoutDraft(
+            title = current.title,
+            exercises = current.exercises,
+            coachNote = current.note,
+            minutes = current.minutes,
+            unit = weightUnit
+        ).getOrElse {
+            error = it.message
+            return
+        }
+        saving = true
+        error = null
+        viewModelScope.launch {
+            val result = if (workoutId != null) {
+                repository.updateWorkout(
+                    workoutId, valid.title, valid.coachNote, valid.estimatedMinutes, valid.exercises
+                )
+            } else {
+                repository.createWorkout(
+                    CreateWorkoutRequest(
+                        studentId = current.studentId,
+                        title = valid.title,
+                        coachNote = valid.coachNote,
+                        estimatedMinutes = valid.estimatedMinutes,
+                        exercises = valid.exercises
+                    )
+                )
+            }
+            result
+                .onSuccess { saved = it }
+                .onFailure { error = it.message ?: "Erro ao salvar o treino." }
+            saving = false
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CoachWorkoutBuilderScreen(
+    model: CoachBuilderViewModel,
+    onBack: () -> Unit,
+    onSaved: (WorkoutDto) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val form = model.form
+    val students = model.students
+    val editing = model.workoutId != null
+
+    var showExercisePicker by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val attemptBack = {
+        when {
+            model.saving -> Unit
+            model.dirty -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = model.dirty || model.saving) { attemptBack() }
+    LaunchedEffect(model.saved) { model.saved?.let(onSaved) }
+
+    val selectedName = (students.find { it.studentId == form.studentId }?.profile?.fullName ?: model.recipientName)
+        ?.trim()?.substringBefore(" ")
+    // Pelo destinatário, não pelo nome: sem a turma carregada o botão não pode dizer "biblioteca".
+    val forStudent = form.studentId != null
+    val headerTitle = when {
+        editing -> "Editar treino"
+        forStudent -> form.title.ifBlank { "Montar treino" }
+        else -> "Novo treino"
+    }
+    val ctaLabel = when {
+        editing -> "Salvar alterações"
+        forStudent -> "Enviar para ${selectedName ?: "o aluno"}"
+        else -> "Salvar na biblioteca"
     }
 
     Column(
@@ -132,7 +253,7 @@ fun CoachWorkoutBuilderScreen(
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = attemptBack, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar",
@@ -155,8 +276,22 @@ fun CoachWorkoutBuilderScreen(
             }
         }
 
+        if (!model.loaded) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                val error = model.loadError
+                if (error != null) {
+                    LoadFailure(error, model::load)
+                } else {
+                    CircularProgressIndicator(color = colorScheme.secondary)
+                }
+            }
+            return@Column
+        }
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -167,23 +302,32 @@ fun CoachWorkoutBuilderScreen(
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RecipientChip(
-                            label = "Template",
-                            selected = selectedStudentId == null,
-                            onClick = { selectedStudentId = null }
+                    if (editing) {
+                        // Editar não muda o dono do treino.
+                        Text(
+                            text = if (form.studentId == null) "Biblioteca" else selectedName ?: "Aluno",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface
                         )
-                        students.forEach { student ->
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             RecipientChip(
-                                label = student.profile.fullName.trim().substringBefore(" "),
-                                selected = selectedStudentId == student.studentId,
-                                onClick = { selectedStudentId = student.studentId }
+                                label = "Biblioteca",
+                                selected = form.studentId == null,
+                                onClick = { model.form = form.copy(studentId = null) }
                             )
+                            students.forEach { student ->
+                                RecipientChip(
+                                    label = student.profile.fullName.trim().substringBefore(" "),
+                                    selected = form.studentId == student.studentId,
+                                    onClick = { model.form = form.copy(studentId = student.studentId) }
+                                )
+                            }
                         }
                     }
                 }
@@ -195,74 +339,56 @@ fun CoachWorkoutBuilderScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
-                        value = title,
+                        value = form.title,
                         onValueChange = {
-                            title = it
-                            errorMessage = null
+                            model.form = form.copy(title = it)
+                            model.error = null
                         },
                         placeholder = { Text("Título (ex.: Inferiores A)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
-                        colors = builderFieldColors()
+                        colors = coachFieldColors()
                     )
                     OutlinedTextField(
-                        value = estimatedMinutesText,
+                        value = form.minutes,
                         onValueChange = { input ->
-                            estimatedMinutesText = input.filter { it.isDigit() }.take(3)
+                            model.form = form.copy(minutes = input.filter { it.isDigit() }.take(3))
+                            model.error = null
                         },
                         placeholder = { Text("Min") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = builderFieldColors()
+                        colors = coachFieldColors()
                     )
                 }
             }
 
             item {
                 Text(
-                    text = "Exercícios (${draftExercises.size})",
+                    text = "Exercícios (${form.exercises.size})",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colorScheme.onBackground,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
 
-            itemsIndexed(draftExercises, key = { _, item -> item.draftId }) { index, item ->
+            itemsIndexed(form.exercises, key = { _, item -> item.draftId }) { index, item ->
+                fun change(transform: MutableList<BuilderExerciseDraft>.() -> Unit) {
+                    model.form = form.copy(exercises = form.exercises.toMutableList().apply(transform))
+                    model.error = null
+                }
                 DraftExerciseCard(
                     index = index,
-                    total = draftExercises.size,
+                    total = form.exercises.size,
                     draft = item,
-                    onUpdate = { updated ->
-                        draftExercises = draftExercises.toMutableList().apply {
-                            this[index] = updated
-                        }
-                    },
-                    onMoveUp = {
-                        if (index > 0) {
-                            draftExercises = draftExercises.toMutableList().apply {
-                                val temp = this[index - 1]
-                                this[index - 1] = this[index]
-                                this[index] = temp
-                            }
-                        }
-                    },
-                    onMoveDown = {
-                        if (index < draftExercises.lastIndex) {
-                            draftExercises = draftExercises.toMutableList().apply {
-                                val temp = this[index + 1]
-                                this[index + 1] = this[index]
-                                this[index] = temp
-                            }
-                        }
-                    },
-                    onRemove = {
-                        draftExercises = draftExercises.toMutableList().apply {
-                            removeAt(index)
-                        }
-                    }
+                    weightUnit = model.weightUnit,
+                    onUpdate = { updated -> change { this[index] = updated } },
+                    onMoveUp = { if (index > 0) change { add(index - 1, removeAt(index)) } },
+                    onMoveDown = { if (index < form.exercises.lastIndex) change { add(index + 1, removeAt(index)) } },
+                    onRemove = { change { removeAt(index) } }
                 )
             }
 
@@ -276,7 +402,7 @@ fun CoachWorkoutBuilderScreen(
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             showExercisePicker = true
-                            loadExercises(searchQuery)
+                            model.search(model.query)
                         }
                 ) {
                     Row(
@@ -314,22 +440,25 @@ fun CoachWorkoutBuilderScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedTextField(
-                            value = coachNote,
-                            onValueChange = { coachNote = it },
+                            value = form.note,
+                            onValueChange = {
+                                model.form = form.copy(note = it)
+                                model.error = null
+                            },
                             placeholder = { Text("Ex.: Foco na cadência excêntrica hoje.") },
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = builderFieldColors()
+                            colors = coachFieldColors()
                         )
                     }
                 }
             }
 
-            if (errorMessage != null) {
+            model.error?.let { message ->
                 item {
                     Text(
-                        text = errorMessage.orEmpty(),
+                        text = message,
                         color = colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -338,41 +467,8 @@ fun CoachWorkoutBuilderScreen(
 
             item {
                 Button(
-                    onClick = {
-                        val validationError = CoachRosterFormatter.validateWorkoutDraft(
-                            title = title,
-                            exercises = draftExercises
-                        )
-                        if (validationError != null) {
-                            errorMessage = validationError
-                            return@Button
-                        }
-                        isSaving = true
-                        errorMessage = null
-                        val estimatedMinutes = estimatedMinutesText.toIntOrNull()?.takeIf { it in 5..240 }
-                        val request = CreateWorkoutRequest(
-                            studentId = selectedStudentId,
-                            title = title.trim(),
-                            coachNote = coachNote.trim().takeIf { it.isNotEmpty() },
-                            estimatedMinutes = estimatedMinutes,
-                            exercises = draftExercises.map { ex ->
-                                WorkoutExerciseInputDto(
-                                    exerciseId = ex.exerciseId,
-                                    targetSets = ex.targetSets,
-                                    targetReps = ex.targetReps,
-                                    targetLoadKg = ex.targetLoadKg,
-                                    targetRpe = ex.targetRpe
-                                )
-                            }
-                        )
-                        scope.launch {
-                            coachRepository.createWorkout(request)
-                                .onSuccess { onSaved() }
-                                .onFailure { errorMessage = it.message ?: "Erro ao enviar treino." }
-                            isSaving = false
-                        }
-                    },
-                    enabled = !isSaving,
+                    onClick = model::save,
+                    enabled = !model.saving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -382,7 +478,7 @@ fun CoachWorkoutBuilderScreen(
                         contentColor = VittaColors.OnBrandLight
                     )
                 ) {
-                    if (isSaving) {
+                    if (model.saving) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
@@ -416,20 +512,17 @@ fun CoachWorkoutBuilderScreen(
                     color = colorScheme.onSurface
                 )
                 OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { q ->
-                        searchQuery = q
-                        loadExercises(q)
-                    },
+                    value = model.query,
+                    onValueChange = model::search,
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     placeholder = { Text("Buscar exercício...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = builderFieldColors()
+                    colors = coachFieldColors()
                 )
 
-                if (isLoadingCatalog) {
+                if (model.loadingCatalog) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -445,7 +538,7 @@ fun CoachWorkoutBuilderScreen(
                             .height(340.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(catalogExercises, key = { it.id }) { exercise ->
+                        items(model.catalog, key = { it.id }) { exercise ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -454,15 +547,10 @@ fun CoachWorkoutBuilderScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        draftExercises = draftExercises + BuilderExerciseDraft(
-                                            exerciseId = exercise.id,
-                                            name = exercise.name,
-                                            targetSets = 3,
-                                            targetReps = 10,
-                                            targetLoadKg = null,
-                                            targetRpe = 8
+                                        model.form = form.copy(
+                                            exercises = form.exercises + BuilderExerciseDraft(exercise.id, exercise.name)
                                         )
-                                        errorMessage = null
+                                        model.error = null
                                         showExercisePicker = false
                                     }
                             ) {
@@ -499,6 +587,18 @@ fun CoachWorkoutBuilderScreen(
             }
         }
     }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = "Descartar as alterações?",
+            confirmLabel = "Descartar",
+            onConfirm = {
+                confirmDiscard = false
+                onBack()
+            },
+            onDismiss = { confirmDiscard = false }
+        )
+    }
 }
 
 @Composable
@@ -532,21 +632,13 @@ private fun DraftExerciseCard(
     index: Int,
     total: Int,
     draft: BuilderExerciseDraft,
+    weightUnit: WeightUnit,
     onUpdate: (BuilderExerciseDraft) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    var setsText by remember(draft.draftId) { mutableStateOf(draft.targetSets.toString()) }
-    var repsText by remember(draft.draftId) { mutableStateOf(draft.targetReps.toString()) }
-    var loadText by remember(draft.draftId) {
-        mutableStateOf(
-            draft.targetLoadKg?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
-        )
-    }
-    var rpeText by remember(draft.draftId) { mutableStateOf(draft.targetRpe?.toString() ?: "") }
-
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surface,
@@ -595,74 +687,11 @@ private fun DraftExerciseCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = setsText,
-                    onValueChange = { raw ->
-                        setsText = raw.filter { it.isDigit() }.take(2)
-                        onUpdate(draft.copy(targetSets = setsText.toIntOrNull() ?: 0))
-                    },
-                    label = { Text("Séries") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = builderFieldColors()
-                )
-                OutlinedTextField(
-                    value = repsText,
-                    onValueChange = { raw ->
-                        repsText = raw.filter { it.isDigit() }.take(3)
-                        onUpdate(draft.copy(targetReps = repsText.toIntOrNull() ?: 0))
-                    },
-                    label = { Text("Reps") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = builderFieldColors()
-                )
-                OutlinedTextField(
-                    value = loadText,
-                    onValueChange = { raw ->
-                        val clean = raw.replace(',', '.').filter { it.isDigit() || it == '.' }.take(6)
-                        loadText = clean
-                        onUpdate(draft.copy(targetLoadKg = clean.toDoubleOrNull()))
-                    },
-                    label = { Text("kg") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = builderFieldColors()
-                )
-                OutlinedTextField(
-                    value = rpeText,
-                    onValueChange = { raw ->
-                        rpeText = raw.filter { it.isDigit() }.take(2)
-                        onUpdate(draft.copy(targetRpe = rpeText.toIntOrNull()))
-                    },
-                    label = { Text("PSE") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = builderFieldColors()
-                )
-            }
+            PrescriptionFields(
+                draft = draft.prescription,
+                weightUnit = weightUnit,
+                onChange = { onUpdate(draft.copy(prescription = it)) }
+            )
         }
     }
 }
-
-@Composable
-private fun builderFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-    focusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    focusedLabelColor = MaterialTheme.colorScheme.onSurface,
-    cursorColor = MaterialTheme.colorScheme.secondary
-)
