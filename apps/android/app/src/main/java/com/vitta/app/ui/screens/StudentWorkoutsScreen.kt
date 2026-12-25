@@ -38,11 +38,12 @@ import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.LocalSessionEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.ExerciseListCard
+import com.vitta.app.ui.components.SegmentedSelector
 import com.vitta.app.ui.components.TitleWithAvatar
 import com.vitta.app.util.VittaFormatters
 import com.vitta.app.util.WorkoutSchedule
 import com.vitta.app.util.WorkoutStatus
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

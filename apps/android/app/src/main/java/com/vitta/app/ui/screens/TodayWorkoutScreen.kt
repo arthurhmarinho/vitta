@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,11 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.CachedWorkoutEntity
-import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
-import com.vitta.app.ui.components.CoachInstructions
+import com.vitta.app.ui.components.ExerciseListCard
 import com.vitta.app.ui.components.VittaHeader
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.VittaFormatters
@@ -433,74 +430,6 @@ fun TodayWorkoutScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
-}
-
-/** Lista de exercícios com índice mono 01, 02. Usada em Hoje e em Treinos. */
-@Composable
-internal fun ExerciseListCard(
-    exercises: List<CachedWorkoutExerciseEntity>,
-    weightUnit: WeightUnit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surface,
-        border = BorderStroke(1.dp, colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            exercises.forEachIndexed { idx, ex ->
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = (idx + 1).toString().padStart(2, '0'),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(26.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = ex.exerciseName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (ex.muscleGroup.isNotBlank()) {
-                                Text(
-                                    text = ex.muscleGroup,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        val loadPart = ex.targetLoadKg?.let {
-                            " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
-                        }.orEmpty()
-                        Text(
-                            text = "${ex.targetSets}×${ex.targetReps}$loadPart",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.onSurface
-                        )
-                    }
-                    ex.notes?.takeIf { it.isNotBlank() }?.let {
-                        // 26dp é a coluna do índice: alinha com o nome.
-                        CoachInstructions(it, Modifier.padding(start = 26.dp, top = 8.dp))
-                    }
-                }
-                if (idx < exercises.lastIndex) {
-                    HorizontalDivider(
-                        color = colorScheme.outline,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
         }
     }
 }
