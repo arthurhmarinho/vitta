@@ -253,4 +253,15 @@ describe("progress metrics", () => {
       expect(grid.days[27]).toEqual({ date: "2026-12-09", done: true });
     });
   });
+
+  it("mantém pain_flag em cada ponto da série", () => {
+    const data = buildStudentProgress({
+      student: STUDENT,
+      weeks: 8,
+      sessions: [makeSession({ pain_flag: true })],
+      sets: [makeSet({})],
+      exercises: [],
+    });
+    expect(data.exercises[0].series[0].pain_flag).toBe(true);
+  });
 });
