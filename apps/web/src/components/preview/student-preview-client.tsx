@@ -235,6 +235,7 @@ export function StudentPreviewClient() {
                 accent="orange"
                 comparison={`${formatWeight(evolution.beforeKg, preferences.unit)} → ${formatWeight(evolution.nowKg, preferences.unit)}`}
                 summaryDelta={`+${formatWeight(evolution.deltaKg, preferences.unit)}`}
+                summaryDeltaValue={evolution.deltaKg}
                 footerNote={`PSE médio ${evolution.avgRpe} · 6 semanas`}
                 headerTabs={EVOLUTIONS.map((item) => {
                   const active = item.id === evolution.id;

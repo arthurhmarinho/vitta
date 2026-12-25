@@ -274,14 +274,7 @@ function buildExercises(
       avg_rpe: overallAvgRpe,
       suggested_next_load_kg: suggestion.suggested_next_load_kg,
       suggestion_reason: suggestion.suggestion_reason,
-      series: series.map((point) => ({
-        session_id: point.session_id,
-        date_label: point.date_label,
-        started_at: point.started_at,
-        max_load_kg: point.max_load_kg,
-        avg_rpe: point.avg_rpe,
-        sets: point.sets,
-      })),
+      series,
     });
   }
 
