@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { formatDeltaKg, formatKg, formatRpe } from "@/lib/format";
 
 export type LoadRpePoint = {
   label: string;
@@ -14,6 +15,8 @@ type LoadRpeChartProps = {
   unit?: "kg" | "lb";
   accent?: "orange" | "blue";
   summaryDelta?: string;
+  /** Valor de `summaryDelta`: só ganho aparece em verde. */
+  summaryDeltaValue?: number;
   comparison?: string;
   headerTabs?: ReactNode;
   footerNote?: string;
@@ -34,11 +37,13 @@ function toUnit(kg: number, unit: "kg" | "lb"): number {
 
 function formatWeight(value: number, unit: "kg" | "lb"): string {
   if (unit === "lb") return `${Math.round(value)} lb`;
-  return `${value.toFixed(1).replace(".", ",")} kg`;
+  return formatKg(value);
 }
 
-function formatRpe(value: number | null): string {
-  return value === null ? "—" : value.toFixed(1).replace(".", ",");
+/** Piso do eixo do PSE: 6, ou o par abaixo do menor valor. */
+export function rpeFloor(values: Array<number | null>): number {
+  const present = values.filter((value): value is number => value !== null);
+  return Math.min(6, Math.floor(Math.min(6, ...present) / 2) * 2);
 }
 
 function buildPolyline(coords: Array<{ x: number; y: number }>): string {
@@ -62,6 +67,7 @@ export function LoadRpeChart({
   unit = "kg",
   accent = "orange",
   summaryDelta,
+  summaryDeltaValue = 0,
   comparison,
   headerTabs,
   footerNote,
@@ -90,7 +96,7 @@ export function LoadRpeChart({
   const loadMax = maxLoadRaw + loadPadding;
   const loadSpan = Math.max(loadMax - loadMin, 1);
 
-  const rpeMin = 6;
+  const rpeMin = rpeFloor(points.map((p) => p.rpe));
   const rpeMax = 10;
   const rpeSpan = rpeMax - rpeMin;
 
@@ -123,13 +129,11 @@ export function LoadRpeChart({
   const formattedDelta =
     deltaFromPrev === null
       ? null
-      : deltaFromPrev === 0
-        ? "0,0"
-        : `${deltaFromPrev > 0 ? "+" : ""}${
-            unit === "lb"
-              ? `${Math.round(deltaFromPrev)} lb`
-              : `${deltaFromPrev.toFixed(1).replace(".", ",")} kg`
-          }`;
+      : unit === "kg"
+        ? formatDeltaKg(deltaFromPrev)
+        : deltaFromPrev === 0
+          ? "0,0"
+          : `${deltaFromPrev > 0 ? "+" : ""}${Math.round(deltaFromPrev)} lb`;
 
   return (
     <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
@@ -142,7 +146,13 @@ export function LoadRpeChart({
             </span>
           ) : null}
           {summaryDelta ? (
-            <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+            <span
+              className={`rounded-md px-2 py-0.5 font-mono text-xs font-medium tabular-nums ${
+                summaryDeltaValue > 0
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "bg-[var(--app-surface-muted)] text-[var(--app-fg-muted)]"
+              }`}
+            >
               {summaryDelta}
             </span>
           ) : null}

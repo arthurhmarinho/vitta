@@ -344,6 +344,7 @@ export function CoachPreviewClient() {
               accent="blue"
               comparison={`${formatWeight(selected.beforeKg, preferences.unit)} → ${formatWeight(selected.nowKg, preferences.unit)}`}
               summaryDelta={selected.summaryDelta}
+              summaryDeltaValue={selected.nowKg - selected.beforeKg}
               footerNote={`Sugestão: ${formatWeight(selected.suggestionKg, preferences.unit)} · ${selected.suggestionRpe}`}
             />
           </div>
