@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +52,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
@@ -60,6 +75,7 @@ import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
 import com.vitta.app.ui.components.DiscardWorkoutButton
 import com.vitta.app.util.RpeScale
+import com.vitta.app.util.SetLimits
 import com.vitta.app.util.VittaFormatters
 import kotlinx.coroutines.launch
 
@@ -82,7 +98,12 @@ fun WorkoutExecutionScreen(
 
     val savedSets by repository.observeSetsForSession(sessionId).collectAsState(initial = emptyList())
 
-    var loadKg by remember { mutableDoubleStateOf(20.0) }
+    // Os dois: o texto é o que aparece; salva-se sempre loadKg, sem reler o texto
+    // (em lb, 20 kg aparece como 44,1 e voltaria 20,003).
+    var loadField by remember { mutableStateOf(TextFieldValue("")) }
+    var loadKg by remember { mutableStateOf<Double?>(null) }
+    var loadFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     var reps by remember { mutableIntStateOf(10) }
     var selectedRpe by remember { mutableIntStateOf(7) }
     var setNote by remember { mutableStateOf("") }
@@ -92,6 +113,17 @@ fun WorkoutExecutionScreen(
     var finishError by remember { mutableStateOf<String?>(null) }
 
     val loadStepKg = if (weightUnit == WeightUnit.LB) VittaFormatters.convertToKg(5.0, WeightUnit.LB) else 2.5
+
+    fun setLoad(kg: Double) {
+        val bounded = kg.coerceIn(0.0, SetLimits.MAX_LOAD_KG)
+        loadKg = bounded
+        loadField = TextFieldValue(VittaFormatters.formatLoadValue(bounded, weightUnit))
+    }
+
+    // Depois do toque posicionar o cursor, para a seleção não se perder.
+    LaunchedEffect(loadFocused) {
+        if (loadFocused) loadField = loadField.copy(selection = TextRange(0, loadField.text.length))
+    }
 
     LaunchedEffect(sessionId) {
         val summary = repository.getSessionSummary(sessionId)
@@ -127,7 +159,7 @@ fun WorkoutExecutionScreen(
     LaunchedEffect(currentExercise?.id) {
         val ex = currentExercise ?: return@LaunchedEffect
         val lastSet = setsForCurrent.lastOrNull()
-        loadKg = lastSet?.loadKg ?: ex.targetLoadKg ?: 20.0
+        setLoad(lastSet?.loadKg ?: ex.targetLoadKg ?: 20.0)
         reps = lastSet?.reps ?: ex.targetReps
         selectedRpe = lastSet?.rpe ?: ex.targetRpe ?: 7
     }
@@ -238,17 +270,63 @@ fun WorkoutExecutionScreen(
         ) {
             StepperCard(
                 label = "carga (${weightUnit.label})",
-                value = VittaFormatters.formatLoadValue(loadKg, weightUnit),
-                onDecrement = { loadKg = (loadKg - loadStepKg).coerceAtLeast(0.0) },
-                onIncrement = { loadKg += loadStepKg },
+                decrementDescription = "Diminuir carga",
+                incrementDescription = "Aumentar carga",
+                onDecrement = { setLoad((loadKg ?: 0.0) - loadStepKg) },
+                onIncrement = { setLoad((loadKg ?: 0.0) + loadStepKg) },
                 modifier = Modifier.weight(1f)
-            )
+            ) { valueStyle ->
+                BasicTextField(
+                    value = loadField,
+                    onValueChange = { new ->
+                        if (new.text == loadField.text) {
+                            loadField = new // só cursor ou seleção: loadKg fica como está
+                        } else if (loadTyping.matches(new.text)) {
+                            loadField = new
+                            loadKg = VittaFormatters.parseLoadInput(new.text, weightUnit)
+                        }
+                    },
+                    textStyle = valueStyle.copy(textAlign = TextAlign.Center),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    cursorBrush = SolidColor(colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { loadFocused = it.isFocused }
+                        .drawBehind {
+                            drawLine(
+                                color = colorScheme.onSurfaceVariant,
+                                start = Offset(size.width * 0.2f, size.height),
+                                end = Offset(size.width * 0.8f, size.height),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                        .semantics { contentDescription = "Carga em ${weightUnit.label}" }
+                )
+            }
             StepperCard(
                 label = "repetições",
-                value = reps.toString(),
-                onDecrement = { reps = (reps - 1).coerceAtLeast(0) },
-                onIncrement = { reps += 1 },
+                decrementDescription = "Diminuir repetições",
+                incrementDescription = "Aumentar repetições",
+                onDecrement = { reps = (reps - 1).coerceIn(0, SetLimits.MAX_REPS) },
+                onIncrement = { reps = (reps + 1).coerceIn(0, SetLimits.MAX_REPS) },
                 modifier = Modifier.weight(1f)
+            ) { valueStyle ->
+                Text(text = reps.toString(), style = valueStyle)
+            }
+        }
+
+        if (loadKg == null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (loadField.text.none { it.isDigit() }) {
+                    "Digite a carga."
+                } else {
+                    "A carga máxima é ${VittaFormatters.formatLoadWithUnit(SetLimits.MAX_LOAD_KG, weightUnit)}."
+                },
+                color = colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
             )
         }
 
@@ -371,13 +449,15 @@ fun WorkoutExecutionScreen(
 
         Button(
             onClick = {
+                val kg = loadKg ?: return@Button
+                focusManager.clearFocus() // fecha o teclado
                 finishError = null
                 scope.launch {
                     repository.saveSet(
                         sessionId = sessionId,
                         exerciseId = currentExercise.exerciseId,
                         setNumber = nextSetNumber,
-                        loadKg = loadKg,
+                        loadKg = kg,
                         reps = reps,
                         rpe = selectedRpe,
                         notes = setNote
@@ -386,6 +466,7 @@ fun WorkoutExecutionScreen(
                     showNoteField = false
                 }
             },
+            enabled = loadKg != null,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -511,13 +592,18 @@ fun WorkoutExecutionScreen(
     }
 }
 
+/** O que o campo de carga aceita enquanto se digita. */
+private val loadTyping = Regex("""^\d{0,4}([.,]\d{0,2})?$""")
+
 @Composable
 private fun StepperCard(
     label: String,
-    value: String,
+    decrementDescription: String,
+    incrementDescription: String,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    value: @Composable (TextStyle) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
@@ -536,13 +622,12 @@ private fun StepperCard(
                 color = colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.displaySmall.copy(
+            value(
+                MaterialTheme.typography.displaySmall.copy(
                     fontSize = 30.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = colorScheme.onSurface
+                    fontFeatureSettings = "tnum",
+                    color = colorScheme.onSurface
+                )
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -555,7 +640,7 @@ private fun StepperCard(
                         .clickable { onDecrement() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Remove, contentDescription = "Diminuir", tint = colorScheme.onSurface)
+                        Icon(Icons.Default.Remove, contentDescription = decrementDescription, tint = colorScheme.onSurface)
                     }
                 }
                 Surface(
@@ -567,7 +652,7 @@ private fun StepperCard(
                         .clickable { onIncrement() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Add, contentDescription = "Aumentar", tint = colorScheme.surface)
+                        Icon(Icons.Default.Add, contentDescription = incrementDescription, tint = colorScheme.surface)
                     }
                 }
             }
