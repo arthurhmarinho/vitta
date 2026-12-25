@@ -2,7 +2,6 @@ package com.vitta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -65,8 +63,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vitta.app.R
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.VittaBrand
 import com.vitta.app.ui.theme.VittaColors
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -428,19 +426,7 @@ private fun AuthContainer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_vitta_logo),
-                    contentDescription = "Vitta",
-                    modifier = Modifier.size(36.dp)
-                )
-                Spacer(modifier = Modifier.size(10.dp))
-                Text(
-                    text = "vitta",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colorScheme.onBackground
-                )
-            }
+            VittaBrand(height = 36.dp)
             MicroRadialSeal(
                 color = colorScheme.onBackground.copy(alpha = 0.12f),
                 accentColor = colorScheme.primary.copy(alpha = 0.20f),

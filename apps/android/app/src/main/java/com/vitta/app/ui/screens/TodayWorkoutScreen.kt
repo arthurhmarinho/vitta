@@ -1,7 +1,6 @@
 package com.vitta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,17 +49,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.vitta.app.R
 import com.vitta.app.data.local.CachedWorkoutEntity
 import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
-import com.vitta.app.ui.components.UserAvatar
+import com.vitta.app.ui.components.VittaHeader
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.VittaFormatters
 import com.vitta.app.util.WorkoutSchedule
@@ -79,6 +76,7 @@ fun TodayWorkoutScreen(
     val scope = rememberCoroutineScope()
     val colorScheme = MaterialTheme.colorScheme
 
+    val identity by repository.identity.collectAsState()
     val workouts by repository.observeWorkouts().collectAsState(initial = emptyList())
     val activeSession by repository.observeActiveSession().collectAsState(initial = null)
     val pendingCount by repository.observePendingCount().collectAsState(initial = 0)
@@ -124,32 +122,12 @@ fun TodayWorkoutScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // Header limpo: logo 28dp + data + ponto sync + refresh + avatar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_vitta_logo),
-                    contentDescription = "Vitta",
-                    modifier = Modifier.size(28.dp)
-                )
-                Column {
-                    Text(
-                        text = VittaFormatters.formatShortDate(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colorScheme.onSurface
-                    )
-                    SyncDotStatus(isOffline = isOffline, pendingCount = pendingCount)
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        VittaHeader(
+            identity = identity,
+            roleAccent = colorScheme.primary,
+            onOpenProfile = onOpenProfile,
+            status = { SyncDotStatus(isOffline = isOffline, pendingCount = pendingCount) },
+            actions = {
                 IconButton(
                     onClick = {
                         scope.launch {
@@ -182,16 +160,8 @@ fun TodayWorkoutScreen(
                         )
                     }
                 }
-
-                UserAvatar(
-                    name = repository.currentUserName() ?: repository.currentUserEmail(),
-                    avatarUrl = repository.currentUserAvatarUrl(),
-                    roleAccent = colorScheme.primary,
-                    size = 34.dp,
-                    onClick = onOpenProfile
-                )
             }
-        }
+        )
 
         if (syncNotice != null) {
             Spacer(modifier = Modifier.height(6.dp))

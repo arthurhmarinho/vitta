@@ -1,7 +1,6 @@
 package com.vitta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,17 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vitta.app.R
 import com.vitta.app.data.remote.CoachInviteDto
 import com.vitta.app.data.remote.StudentRosterDto
 import com.vitta.app.data.repository.CoachRepository
 import com.vitta.app.data.repository.WorkoutRepository
-import com.vitta.app.ui.components.UserAvatar
+import com.vitta.app.ui.components.VittaHeader
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.CoachRosterFormatter
 import kotlinx.coroutines.launch
@@ -78,6 +76,7 @@ fun CoachRosterScreen(
     val clipboardManager = LocalClipboardManager.current
     val colorScheme = MaterialTheme.colorScheme
 
+    val identity by workoutRepository.identity.collectAsState()
     var students by remember { mutableStateOf<List<StudentRosterDto>>(emptyList()) }
     var invites by remember { mutableStateOf<List<CoachInviteDto>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -120,26 +119,12 @@ fun CoachRosterScreen(
             .background(colorScheme.background)
             .statusBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_vitta_logo),
-                    contentDescription = "Vitta",
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "vitta",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+        VittaHeader(
+            identity = identity,
+            roleAccent = colorScheme.secondary,
+            onOpenProfile = onOpenProfile,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            status = {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = colorScheme.secondary.copy(alpha = 0.14f)
@@ -152,40 +137,7 @@ fun CoachRosterScreen(
                     )
                 }
             }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = {
-                        showInviteSheet = true
-                        loadInvites()
-                    },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PersonAdd,
-                        contentDescription = "Convidar aluno",
-                        tint = colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = { loadRoster() },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Atualizar turma",
-                        tint = colorScheme.onSurfaceVariant
-                    )
-                }
-                UserAvatar(
-                    name = workoutRepository.currentUserName() ?: workoutRepository.currentUserEmail(),
-                    avatarUrl = workoutRepository.currentUserAvatarUrl(),
-                    roleAccent = colorScheme.secondary,
-                    size = 34.dp,
-                    onClick = onOpenProfile
-                )
-            }
-        }
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -193,18 +145,46 @@ fun CoachRosterScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                    Text(
-                        text = "Sua turma",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${students.size} ${if (students.size == 1) "aluno ativo" else "alunos ativos"}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Sua turma",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${students.size} ${if (students.size == 1) "aluno ativo" else "alunos ativos"}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            showInviteSheet = true
+                            loadInvites()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PersonAdd,
+                            contentDescription = "Convidar aluno",
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(
+                        onClick = { loadRoster() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Atualizar turma",
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 

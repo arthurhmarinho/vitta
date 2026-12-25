@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Origem: assets/brand/vitta-nome-fundo-*.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="22dp"
+    android:viewportWidth="560"
+    android:viewportHeight="220">
+    <path android:pathData="M22,66 L66,178 L110,66" android:strokeColor="#F4EFE6" android:strokeWidth="38" android:strokeLineJoin="bevel" />
+    <path android:pathData="M152,66 V197" android:strokeColor="#F4EFE6" android:strokeWidth="38" />
+    <path android:pathData="M230,20 V145 Q230,178 268,178" android:strokeColor="#F4EFE6" android:strokeWidth="38" />
+    <path android:pathData="M322,20 V145 Q322,178 360,178" android:strokeColor="#F4EFE6" android:strokeWidth="38" />
+    <path android:pathData="M426,128 a50,50 0 1,0 100,0 a50,50 0 1,0 -100,0" android:strokeColor="#F4EFE6" android:strokeWidth="38" />
+    <path android:pathData="M526,59 V197" android:strokeColor="#F4EFE6" android:strokeWidth="38" />
+    <path android:pathData="M129,30 a23,23 0 1,0 46,0 a23,23 0 1,0 -46,0 Z" android:fillColor="#FF4D1F" />
+    <path android:pathData="M182,78 h200 v20 h-200 Z" android:fillColor="#FF4D1F" />
+    <path android:pathData="M186,52 h6 a6,6 0 0,1 6,6 v60 a6,6 0 0,1 -6,6 h-6 a6,6 0 0,1 -6,-6 v-60 a6,6 0 0,1 6,-6 Z" android:fillColor="#FF4D1F" />
+    <path android:pathData="M374,52 h6 a6,6 0 0,1 6,6 v60 a6,6 0 0,1 -6,6 h-6 a6,6 0 0,1 -6,-6 v-60 a6,6 0 0,1 6,-6 Z" android:fillColor="#FF4D1F" />
+</vector>
