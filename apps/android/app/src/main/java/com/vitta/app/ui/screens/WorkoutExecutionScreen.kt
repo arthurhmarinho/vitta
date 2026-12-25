@@ -73,6 +73,7 @@ import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
+import com.vitta.app.ui.components.CoachInstructions
 import com.vitta.app.ui.components.DiscardWorkoutButton
 import com.vitta.app.util.RpeScale
 import com.vitta.app.util.SetLimits
@@ -260,6 +261,18 @@ fun WorkoutExecutionScreen(
                 color = colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
             )
+        }
+
+        currentExercise.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = colorScheme.primary.copy(alpha = 0.09f),
+                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f))
+            ) {
+                CoachInstructions(notes, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

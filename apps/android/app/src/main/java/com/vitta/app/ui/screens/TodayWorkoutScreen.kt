@@ -57,6 +57,7 @@ import com.vitta.app.data.local.CachedWorkoutExerciseEntity
 import com.vitta.app.data.local.WeightUnit
 import com.vitta.app.data.repository.WorkoutRepository
 import com.vitta.app.data.sync.SessionSyncWorker
+import com.vitta.app.ui.components.CoachInstructions
 import com.vitta.app.ui.components.VittaHeader
 import com.vitta.app.ui.theme.VittaColors
 import com.vitta.app.util.VittaFormatters
@@ -451,43 +452,47 @@ internal fun ExerciseListCard(
     ) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             exercises.forEachIndexed { idx, ex ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = (idx + 1).toString().padStart(2, '0'),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(26.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = ex.exerciseName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = (idx + 1).toString().padStart(2, '0'),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(26.dp)
                         )
-                        if (ex.muscleGroup.isNotBlank()) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = ex.muscleGroup,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
+                                text = ex.exerciseName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            if (ex.muscleGroup.isNotBlank()) {
+                                Text(
+                                    text = ex.muscleGroup,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.size(12.dp))
+                        val loadPart = ex.targetLoadKg?.let {
+                            " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
+                        }.orEmpty()
+                        Text(
+                            text = "${ex.targetSets}×${ex.targetReps}$loadPart",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurface
+                        )
                     }
-                    Spacer(modifier = Modifier.size(12.dp))
-                    val loadPart = ex.targetLoadKg?.let {
-                        " · ${VittaFormatters.formatLoadWithUnit(it, weightUnit)}"
-                    }.orEmpty()
-                    Text(
-                        text = "${ex.targetSets}×${ex.targetReps}$loadPart",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colorScheme.onSurface
-                    )
+                    ex.notes?.takeIf { it.isNotBlank() }?.let {
+                        // 26dp é a coluna do índice: alinha com o nome.
+                        CoachInstructions(it, Modifier.padding(start = 26.dp, top = 8.dp))
+                    }
                 }
                 if (idx < exercises.lastIndex) {
                     HorizontalDivider(
