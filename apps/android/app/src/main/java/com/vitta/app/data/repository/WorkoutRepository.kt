@@ -26,6 +26,7 @@ import com.vitta.app.data.remote.TokenStorage
 import com.vitta.app.data.remote.UpdateProfileRequest
 import com.vitta.app.data.remote.VittaApi
 import com.vitta.app.data.remote.WorkoutDto
+import com.vitta.app.data.remote.WorkoutExerciseDto
 import com.vitta.app.util.SetLimits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -519,25 +520,24 @@ class WorkoutRepository(
                     updatedAt = dto.updatedAt
                 )
             }
-            val exercises = dtos.flatMap { dto ->
-                dto.exercises.map { ex ->
-                    CachedWorkoutExerciseEntity(
-                        id = ex.id,
-                        workoutId = dto.id,
-                        exerciseId = ex.exerciseId,
-                        exerciseName = ex.exercise?.name ?: "Exercício",
-                        muscleGroup = ex.exercise?.muscleGroup ?: "",
-                        sortOrder = ex.sortOrder,
-                        targetSets = ex.targetSets,
-                        targetReps = ex.targetReps,
-                        targetLoadKg = ex.targetLoadKg,
-                        targetRpe = ex.targetRpe,
-                        restSeconds = ex.restSeconds,
-                        notes = ex.notes
-                    )
-                }
-            }
+            val exercises = dtos.flatMap { dto -> dto.exercises.map { toCachedExercise(it, dto.id) } }
             return workouts to exercises
         }
+
+        /** A forma que a lista de exercícios desenha, para o aluno e para o coach. */
+        fun toCachedExercise(ex: WorkoutExerciseDto, workoutId: String) = CachedWorkoutExerciseEntity(
+            id = ex.id,
+            workoutId = workoutId,
+            exerciseId = ex.exerciseId,
+            exerciseName = ex.exercise?.name ?: "Exercício",
+            muscleGroup = ex.exercise?.muscleGroup ?: "",
+            sortOrder = ex.sortOrder,
+            targetSets = ex.targetSets,
+            targetReps = ex.targetReps,
+            targetLoadKg = ex.targetLoadKg,
+            targetRpe = ex.targetRpe,
+            restSeconds = ex.restSeconds,
+            notes = ex.notes
+        )
     }
 }

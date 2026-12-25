@@ -3,7 +3,6 @@ package com.vitta.app.ui.navigation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Checklist
@@ -31,6 +30,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vitta.app.ui.screens.CoachBuilderViewModel
+import com.vitta.app.ui.screens.CoachWorkoutsScreen
+import com.vitta.app.ui.screens.CoachWorkoutsViewModel
 import com.vitta.app.data.local.UserPreferencesStorage
 import com.vitta.app.data.remote.SupabaseStorageUploader
 import com.vitta.app.data.repository.CoachRepository
@@ -66,9 +69,9 @@ object VittaRoutes {
 
     // Coach routes
     const val COACH_ROSTER = "coach_roster"
-    const val COACH_BUILDER = "coach_builder?studentId={studentId}"
-    const val COACH_BUILDER_BASE = "coach_builder"
-    const val COACH_STUDENT_DETAIL = "coach_student_detail/{studentId}"
+    const val COACH_WORKOUTS = "coach_workouts"
+    const val COACH_BUILDER = "coach_builder?studentId={studentId}&workoutId={workoutId}"
+    const val COACH_STUDENT_DETAIL = "coach_student_detail/{studentId}?workoutsTab={workoutsTab}"
 
     const val IMPORT = "import"
     const val COACH_IMPORT = "coach_import/{studentId}"
@@ -77,10 +80,19 @@ object VittaRoutes {
     fun execute(sessionId: String) = "execute/$sessionId"
     fun complete(sessionId: String) = "complete/$sessionId"
     fun history(sessionId: String) = "history/$sessionId"
-    fun coachStudentDetail(studentId: String) = "coach_student_detail/$studentId"
-    fun coachBuilder(studentId: String? = null) =
-        if (!studentId.isNullOrBlank()) "coach_builder?studentId=$studentId" else "coach_builder"
+    fun coachStudentDetail(studentId: String, workoutsTab: Boolean = false) =
+        "coach_student_detail/$studentId?workoutsTab=$workoutsTab"
+    fun coachBuilder(studentId: String? = null, workoutId: String? = null): String {
+        val args = listOfNotNull(
+            studentId?.takeIf { it.isNotBlank() }?.let { "studentId=$it" },
+            workoutId?.let { "workoutId=$it" }
+        )
+        return if (args.isEmpty()) "coach_builder" else "coach_builder?" + args.joinToString("&")
+    }
 }
+
+/** Treino recém-criado, devolvido pelo montador à tela de onde veio. */
+private const val SAVED_WORKOUT = "savedWorkoutId"
 
 private data class BottomTab(
     val route: String,
@@ -98,7 +110,7 @@ private val studentTabs = listOf(
 
 private val coachTabs = listOf(
     BottomTab(VittaRoutes.COACH_ROSTER, VittaRoutes.COACH_ROSTER, "Turma", Icons.Outlined.Groups),
-    BottomTab(VittaRoutes.coachBuilder(), VittaRoutes.COACH_BUILDER, "Novo treino", Icons.Outlined.AddCircleOutline)
+    BottomTab(VittaRoutes.COACH_WORKOUTS, VittaRoutes.COACH_WORKOUTS, "Treinos", Icons.Outlined.Checklist)
 )
 
 @Composable
@@ -132,8 +144,7 @@ fun VittaApp(
     )
     val isCoachTab = isCoachUser && currentRoute in setOf(
         VittaRoutes.COACH_ROSTER,
-        VittaRoutes.COACH_BUILDER,
-        VittaRoutes.COACH_BUILDER_BASE
+        VittaRoutes.COACH_WORKOUTS
     )
     val showBottomBar = isStudentTab || isCoachTab
     val activeTabs = if (isCoachUser) coachTabs else studentTabs
@@ -162,8 +173,7 @@ fun VittaApp(
                         tonalElevation = 0.dp
                     ) {
                         activeTabs.forEach { tab ->
-                            val selected = currentRoute == tab.baseRoute ||
-                                (tab.baseRoute == VittaRoutes.COACH_BUILDER && currentRoute == VittaRoutes.COACH_BUILDER_BASE)
+                            val selected = currentRoute == tab.baseRoute
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -382,42 +392,77 @@ fun VittaApp(
                     onOpenProfile = onNavigateToProfile
                 )
             }
+            composable(VittaRoutes.COACH_WORKOUTS) { entry ->
+                val saved by entry.savedStateHandle.getStateFlow<String?>(SAVED_WORKOUT, null).collectAsState()
+                CoachWorkoutsScreen(
+                    model = viewModel { CoachWorkoutsViewModel(coachRepository) },
+                    repository = repository,
+                    weightUnit = preferences.weightUnit,
+                    savedWorkoutId = saved,
+                    onSavedShown = { entry.savedStateHandle[SAVED_WORKOUT] = null },
+                    onNewWorkout = { navController.navigate(VittaRoutes.coachBuilder()) },
+                    onEditWorkout = { navController.navigate(VittaRoutes.coachBuilder(workoutId = it)) },
+                    onOpenStudent = {
+                        navController.navigate(VittaRoutes.coachStudentDetail(it, workoutsTab = true))
+                    },
+                    onOpenProfile = onNavigateToProfile
+                )
+            }
             composable(
                 route = VittaRoutes.COACH_STUDENT_DETAIL,
-                arguments = listOf(navArgument("studentId") { type = NavType.StringType })
+                arguments = listOf(
+                    navArgument("studentId") { type = NavType.StringType },
+                    navArgument("workoutsTab") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
             ) { entry ->
                 val studentId = entry.arguments?.getString("studentId") ?: return@composable
+                val saved by entry.savedStateHandle.getStateFlow<String?>(SAVED_WORKOUT, null).collectAsState()
                 CoachStudentDetailScreen(
                     coachRepository = coachRepository,
                     studentId = studentId,
                     weightUnit = preferences.weightUnit,
                     isDarkTheme = isDarkTheme,
+                    model = viewModel { CoachWorkoutsViewModel(coachRepository, studentId) },
+                    openOnWorkouts = entry.arguments?.getBoolean("workoutsTab") == true,
+                    savedWorkoutId = saved,
+                    onSavedShown = { entry.savedStateHandle[SAVED_WORKOUT] = null },
                     onBack = { navController.popBackStack() },
                     onBuildWorkout = { id ->
                         navController.navigate(VittaRoutes.coachBuilder(id))
                     },
+                    onEditWorkout = { navController.navigate(VittaRoutes.coachBuilder(workoutId = it)) },
                     onImport = { id -> navController.navigate(VittaRoutes.coachImport(id)) }
                 )
             }
             composable(
                 route = VittaRoutes.COACH_BUILDER,
-                arguments = listOf(
-                    navArgument("studentId") {
+                arguments = listOf("studentId", "workoutId").map { name ->
+                    navArgument(name) {
                         type = NavType.StringType
                         nullable = true
                         defaultValue = null
                     }
-                )
+                }
             ) { entry ->
                 val studentId = entry.arguments?.getString("studentId")
+                val workoutId = entry.arguments?.getString("workoutId")
+                // Com a rota explícita, um toque duplo na seta não esvazia a pilha.
+                val close: () -> Unit = {
+                    navController.popBackStack(VittaRoutes.COACH_BUILDER, inclusive = true)
+                }
                 CoachWorkoutBuilderScreen(
-                    coachRepository = coachRepository,
-                    initialStudentId = studentId,
-                    onBack = { navController.popBackStack() },
-                    onSaved = {
-                        navController.navigate(VittaRoutes.COACH_ROSTER) {
-                            popUpTo(VittaRoutes.COACH_ROSTER) { inclusive = true }
+                    model = viewModel {
+                        CoachBuilderViewModel(coachRepository, studentId, workoutId, preferences.weightUnit)
+                    },
+                    onBack = close,
+                    onSaved = { workout ->
+                        if (workoutId == null) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_WORKOUT, workout.id)
                         }
+                        close()
                     }
                 )
             }

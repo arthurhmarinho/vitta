@@ -11,15 +11,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.repository.WorkoutRepository
 
-/** Título de aba do aluno com a identidade que abre o Perfil. */
+/** Título de aba com a identidade que abre o Perfil. */
 @Composable
 fun TitleWithAvatar(
     title: String,
     repository: WorkoutRepository,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    roleAccent: Color = MaterialTheme.colorScheme.primary
 ) {
     val identity by repository.identity.collectAsState()
     Row(
@@ -35,7 +37,7 @@ fun TitleWithAvatar(
             softWrap = false
         )
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            UserIdentityButton(identity, MaterialTheme.colorScheme.primary, onOpenProfile)
+            UserIdentityButton(identity, roleAccent, onOpenProfile)
         }
     }
 }
