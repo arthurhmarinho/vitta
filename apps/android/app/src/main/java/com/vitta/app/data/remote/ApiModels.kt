@@ -68,7 +68,16 @@ data class ApiErrorDto(
 data class MeData(
     val user: AuthUserDto,
     val profile: ProfileDto,
-    @SerialName("weekly_goal") val weeklyGoal: Int? = null
+    @SerialName("weekly_goal") val weeklyGoal: Int? = null,
+    val coach: CoachDto? = null
+)
+
+@Serializable
+data class CoachDto(
+    val id: String,
+    @SerialName("full_name") val fullName: String = "",
+    val handle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null
 )
 
 @Serializable

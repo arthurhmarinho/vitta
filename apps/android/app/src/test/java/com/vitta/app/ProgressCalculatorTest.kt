@@ -112,4 +112,27 @@ class ProgressCalculatorTest {
         assertEquals("07.12", notebooks[0].entries.last().dateLabel)
         assertEquals(8.5, notebooks[0].entries.first().avgRpe ?: 0.0, 0.001)
     }
+
+    @Test
+    fun cargaMantem2CasasEPseMedio1() {
+        val sessions = listOf(
+            session("s1", "2026-12-07T10:00:00Z", "2026-12-07T10:45:00Z"),
+            session("s2", "2026-12-21T10:00:00Z", "2026-12-21T10:45:00Z")
+        )
+        val sets = listOf(
+            set("a", "s1", "ex-1", 1, 80.0, 10, 7),
+            set("b", "s2", "ex-1", 1, 81.25, 8, 7),
+            set("c", "s2", "ex-1", 2, 81.25, 8, 8),
+            set("d", "s2", "ex-1", 3, 81.25, 8, 8)
+        )
+
+        val gain = ProgressCalculator.buildExerciseGains(sessions, sets, listOf(squat)).single()
+        assertEquals(81.25, gain.latestLoadKg, 0.0001)
+        assertEquals(1.25, gain.deltaKg, 0.0001)
+
+        val entry = ProgressCalculator.buildExerciseNotebooks(sessions, sets, listOf(squat), utc)[0].entries.first()
+        assertEquals(81.25, entry.maxLoadKg, 0.0001)
+        assertEquals(81.25, entry.sets.first().loadKg, 0.0001)
+        assertEquals(7.7, entry.avgRpe!!, 0.0001)
+    }
 }

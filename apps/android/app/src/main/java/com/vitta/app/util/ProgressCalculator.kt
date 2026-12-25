@@ -58,6 +58,8 @@ object ProgressCalculator {
 
     private fun round1(value: Double): Double = (value * 10.0).roundToLong() / 10.0
 
+    private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
+
     private fun parseLocalDate(iso: String, zoneId: ZoneId): LocalDate? {
         return runCatching {
             VittaFormatters.parseInstant(iso)?.atZone(zoneId)?.toLocalDate()
@@ -104,9 +106,9 @@ object ProgressCalculator {
                 exerciseId = notebook.exerciseId,
                 name = notebook.name,
                 muscleGroup = notebook.muscleGroup,
-                firstLoadKg = round1(first),
-                latestLoadKg = round1(latest),
-                deltaKg = round1(latest - first),
+                firstLoadKg = round2(first),
+                latestLoadKg = round2(latest),
+                deltaKg = round2(latest - first),
                 sessionsCount = chronological.size
             )
         }.sortedWith(
@@ -153,12 +155,12 @@ object ProgressCalculator {
                             sessionId = sessionId,
                             dateLabel = dateLabel,
                             startedAt = session.startedAt,
-                            maxLoadKg = round1(maxLoad),
+                            maxLoadKg = round2(maxLoad),
                             avgRpe = avgRpe,
                             sets = ordered.map { set ->
                                 NotebookSetSummary(
                                     setNumber = set.setNumber,
-                                    loadKg = round1(set.loadKg),
+                                    loadKg = round2(set.loadKg),
                                     reps = set.reps,
                                     rpe = set.rpe,
                                     notes = set.notes
