@@ -7,6 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 
 class RpeScaleTest {
     @Test
@@ -39,6 +41,27 @@ class RpeScaleTest {
         assertEquals("81,25", VittaFormatters.formatLoadKg(81.25))
         assertEquals("45", VittaFormatters.formatLoadValue(20.41, WeightUnit.LB))
         assertEquals("2204,6", VittaFormatters.formatLoadValue(1000.0, WeightUnit.LB))
+    }
+
+    @Test
+    fun `formatPct e formatRpe`() {
+        assertEquals("+12,5%", VittaFormatters.formatPct(12.5))
+        assertEquals("-3%", VittaFormatters.formatPct(-3.0))
+        assertEquals("0%", VittaFormatters.formatPct(0.0))
+        assertEquals("0%", VittaFormatters.formatPct(-0.04))
+        assertEquals("—", VittaFormatters.formatPct(null))
+        assertEquals("7,0", VittaFormatters.formatRpe(7.0))
+        assertEquals("—", VittaFormatters.formatRpe(null))
+    }
+
+    @Test
+    fun `formatDay mostra o ano so quando nao e o atual`() {
+        val today = LocalDate.of(2026, 12, 25)
+        fun day(iso: String) = VittaFormatters.formatDay(iso, today, ZoneId.of("America/Sao_Paulo"))
+        assertEquals("23.12", day("2026-12-23T12:00:00Z"))
+        assertEquals("09.12", day("2026-12-10T00:30:00+00:00"))
+        assertEquals("23.12.25", day("2025-12-23T12:00:00Z"))
+        assertEquals("nada", day("nada"))
     }
 
     @Test

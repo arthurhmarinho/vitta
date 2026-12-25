@@ -2,12 +2,17 @@ package com.vitta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,22 +29,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vitta.app.data.local.WeightUnit
+import com.vitta.app.data.remote.ProgressSeriesPointDto
 import com.vitta.app.data.repository.WorkoutRepository
+import com.vitta.app.ui.components.SetList
 import com.vitta.app.ui.components.TitleWithAvatar
-import com.vitta.app.util.NotebookEntry
-import com.vitta.app.util.ProgressCalculator
+import com.vitta.app.ui.components.rememberStudentProgress
 import com.vitta.app.util.VittaFormatters
 
 @Composable
@@ -50,17 +52,10 @@ fun ExerciseNotebookScreen(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val sessions by repository.observeCompletedSessions().collectAsState(initial = emptyList())
-    val sets by repository.observeCompletedSets().collectAsState(initial = emptyList())
-    val cachedExercises by repository.observeExerciseNames().collectAsState(initial = emptyList())
+    val data = rememberStudentProgress(repository)
 
-    val notebooks = remember(sessions, sets, cachedExercises) {
-        ProgressCalculator.buildExerciseNotebooks(sessions, sets, cachedExercises)
-    }
-
-    var selectedExerciseId by remember { mutableStateOf<String?>(null) }
-    val selected = notebooks.firstOrNull { it.exerciseId == selectedExerciseId }
-        ?: notebooks.firstOrNull()
+    var workoutKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var exerciseId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -79,7 +74,14 @@ fun ExerciseNotebookScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (notebooks.isEmpty()) {
+        // Enquanto o Room não respondeu, nada de estado vazio.
+        if (data == null) return@Column
+        val progress = data.progress
+        val workout = progress.workouts.firstOrNull { it.key == workoutKey }
+        val exercises = workout?.exercises ?: progress.exercises
+        val selected = exercises.firstOrNull { it.exerciseId == exerciseId } ?: exercises.firstOrNull()
+
+        if (progress.exercises.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -101,48 +103,35 @@ fun ExerciseNotebookScreen(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                notebooks.forEach { notebook ->
-                    val isSelected = notebook.exerciseId == selected?.exerciseId
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isSelected) colorScheme.onSurface else colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) colorScheme.onSurface else colorScheme.outline
-                        ),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { selectedExerciseId = notebook.exerciseId }
-                    ) {
-                        Text(
-                            text = notebook.name,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            ),
-                            color = if (isSelected) colorScheme.surface else colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
+            FilterRow(
+                options = listOf<Pair<String?, String>>(null to "Todos") + progress.workouts.map { it.key to it.title },
+                selected = workout?.key
+            ) { key ->
+                workoutKey = key
+                // Mantém o exercício se ele existir no treino; senão, o primeiro.
+                val next = progress.workouts.firstOrNull { it.key == key }?.exercises ?: progress.exercises
+                exerciseId = (next.firstOrNull { it.exerciseId == selected?.exerciseId } ?: next.firstOrNull())
+                    ?.exerciseId
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            FilterRow(
+                options = exercises.map { it.exerciseId to it.name },
+                selected = selected?.exerciseId
+            ) { exerciseId = it }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (selected != null) {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(selected.entries, key = { it.sessionId }) { entry ->
-                        NotebookEntryCard(entry = entry, weightUnit = weightUnit)
+                // Outro filtro começa do topo.
+                key(workout?.key, selected.exerciseId) {
+                    LazyColumn(
+                        state = rememberLazyListState(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(selected.series.asReversed(), key = { it.sessionId }) { point ->
+                            NotebookSessionCard(point, weightUnit)
+                        }
                     }
                 }
             }
@@ -150,9 +139,49 @@ fun ExerciseNotebookScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NotebookEntryCard(entry: NotebookEntry, weightUnit: WeightUnit) {
+private fun FilterRow(
+    options: List<Pair<String?, String>>,
+    selected: String?,
+    onSelect: (String?) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (id, label) ->
+            val isSelected = id == selected
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(id) },
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isSelected) colorScheme.onSurface else colorScheme.surface,
+                    border = BorderStroke(1.dp, if (isSelected) colorScheme.onSurface else colorScheme.outline)
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        color = if (isSelected) colorScheme.surface else colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotebookSessionCard(point: ProgressSeriesPointDto, weightUnit: WeightUnit) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -163,69 +192,30 @@ private fun NotebookEntryCard(entry: NotebookEntry, weightUnit: WeightUnit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = entry.dateLabel,
+                    text = VittaFormatters.formatDay(point.startedAt),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSurfaceVariant
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = VittaFormatters.formatLoadWithUnit(entry.maxLoadKg, weightUnit),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colorScheme.onSurface
-                    )
-                    if (entry.avgRpe != null) {
-                        Text(
-                            text = "PSE ${VittaFormatters.formatLoadKg(entry.avgRpe)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.primary
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                entry.sets.forEach { set ->
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, colorScheme.outline)
-                    ) {
-                        val rpePart = set.rpe?.let { " · PSE $it" }.orEmpty()
-                        Text(
-                            text = if (set.reps > 0) {
-                                "${VittaFormatters.formatLoadValue(set.loadKg, weightUnit)}×${set.reps}$rpePart"
-                            } else {
-                                "${VittaFormatters.formatLoadWithUnit(set.loadKg, weightUnit)}$rpePart"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            val notes = entry.sets.mapNotNull { it.notes }.distinct().joinToString(" · ")
-            if (notes.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = notes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant
+                    text = VittaFormatters.formatLoadWithUnit(point.maxLoadKg, weightUnit),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colorScheme.onSurface
                 )
+                if (point.avgRpe != null) {
+                    Text(
+                        text = "PSE ${VittaFormatters.formatRpe(point.avgRpe)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.primary
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            SetList(point.sets, weightUnit)
         }
     }
 }

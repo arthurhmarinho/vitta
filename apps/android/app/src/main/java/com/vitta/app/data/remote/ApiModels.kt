@@ -346,7 +346,27 @@ data class ProgressData(
     val weeks: Int = 8,
     val consistency: ConsistencySummaryDto,
     val exercises: List<ProgressExerciseDto> = emptyList(),
-    @SerialName("recent_alerts") val recentAlerts: List<ProgressAlertDto> = emptyList()
+    @SerialName("recent_alerts") val recentAlerts: List<ProgressAlertDto> = emptyList(),
+    val summary: ProgressSummaryDto = ProgressSummaryDto(),
+    val workouts: List<ProgressWorkoutDto> = emptyList()
+)
+
+@Serializable
+data class ProgressSummaryDto(
+    @SerialName("sessions_count") val sessionsCount: Int = 0,
+    @SerialName("avg_rpe") val avgRpe: Double? = null,
+    @SerialName("progress_pct") val progressPct: Double? = null
+)
+
+@Serializable
+data class ProgressWorkoutDto(
+    val key: String = "",
+    val title: String = "",
+    @SerialName("last_session_at") val lastSessionAt: String = "",
+    @SerialName("sessions_count") val sessionsCount: Int = 0,
+    @SerialName("avg_rpe") val avgRpe: Double? = null,
+    @SerialName("progress_pct") val progressPct: Double? = null,
+    val exercises: List<ProgressExerciseDto> = emptyList()
 )
 
 @Serializable
@@ -392,7 +412,18 @@ data class ProgressSeriesPointDto(
     @SerialName("date_label") val dateLabel: String,
     @SerialName("started_at") val startedAt: String,
     @SerialName("max_load_kg") val maxLoadKg: Double = 0.0,
-    @SerialName("avg_rpe") val avgRpe: Double? = null
+    @SerialName("avg_rpe") val avgRpe: Double? = null,
+    @SerialName("pain_flag") val painFlag: Boolean = false,
+    val sets: List<ProgressSetDto> = emptyList()
+)
+
+@Serializable
+data class ProgressSetDto(
+    @SerialName("set_number") val setNumber: Int = 0,
+    @SerialName("load_kg") val loadKg: Double = 0.0,
+    val reps: Int = 0,
+    val rpe: Int? = null,
+    val notes: String? = null
 )
 
 @Serializable

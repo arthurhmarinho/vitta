@@ -3,9 +3,17 @@ package com.vitta.app.util
 import com.vitta.app.data.local.CachedExerciseEntity
 import com.vitta.app.data.local.LocalSessionEntity
 import com.vitta.app.data.local.LocalSetEntity
+import com.vitta.app.data.remote.ProgressExerciseDto
+import com.vitta.app.data.remote.ProgressSeriesPointDto
+import com.vitta.app.data.remote.ProgressSetDto
+import com.vitta.app.data.remote.ProgressSummaryDto
+import com.vitta.app.data.remote.ProgressWorkoutDto
+import java.text.Collator
+import java.text.Normalizer
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToLong
 
 data class ConsistencyDay(
@@ -19,46 +27,30 @@ data class ConsistencyGrid(
     val targetSessions: Int?
 )
 
-data class ExerciseGain(
-    val exerciseId: String,
-    val name: String,
-    val muscleGroup: String,
-    val firstLoadKg: Double,
-    val latestLoadKg: Double,
-    val deltaKg: Double,
-    val sessionsCount: Int
+/** Os mesmos formatos que a API entrega ao coach, calculados no aparelho. */
+data class StudentProgress(
+    val summary: ProgressSummaryDto,
+    val workouts: List<ProgressWorkoutDto>,
+    val exercises: List<ProgressExerciseDto>
 )
 
-data class NotebookSetSummary(
-    val setNumber: Int,
-    val loadKg: Double,
-    val reps: Int,
-    val rpe: Int?,
-    val notes: String?
-)
-
-data class NotebookEntry(
-    val sessionId: String,
-    val dateLabel: String,
-    val startedAt: String,
-    val maxLoadKg: Double,
-    val avgRpe: Double?,
-    val sets: List<NotebookSetSummary>
-)
-
-data class ExerciseNotebook(
-    val exerciseId: String,
-    val name: String,
-    val muscleGroup: String,
-    val entries: List<NotebookEntry>
-)
-
+/** As regras de números daqui são as de `apps/web/src/lib/progress.ts`: mude nos dois. */
 object ProgressCalculator {
-    private val dateLabelFormatter = DateTimeFormatter.ofPattern("dd.MM")
+    private val combiningMarks = Regex("[\\u0300-\\u036f]")
+    private val spaces = Regex("[\\s\\p{Z}]+")
 
     private fun round1(value: Double): Double = (value * 10.0).roundToLong() / 10.0
 
     private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
+
+    private fun average1(values: List<Double>): Double? =
+        if (values.isEmpty()) null else round1(values.sum() / values.size)
+
+    fun titleKey(title: String): String = Normalizer.normalize(title, Normalizer.Form.NFD)
+        .replace(combiningMarks, "")
+        .lowercase(Locale.ROOT)
+        .replace(spaces, " ")
+        .trim()
 
     private fun parseLocalDate(iso: String, zoneId: ZoneId): LocalDate? {
         return runCatching {
@@ -91,97 +83,95 @@ object ProgressCalculator {
         )
     }
 
-    fun buildExerciseGains(
-        sessions: List<LocalSessionEntity>,
-        sets: List<LocalSetEntity>,
-        cachedExercises: List<CachedExerciseEntity>
-    ): List<ExerciseGain> {
-        val notebooks = buildExerciseNotebooks(sessions, sets, cachedExercises)
-        return notebooks.mapNotNull { notebook ->
-            val chronological = notebook.entries.sortedBy { it.startedAt }
-            if (chronological.isEmpty()) return@mapNotNull null
-            val first = chronological.first().maxLoadKg
-            val latest = chronological.last().maxLoadKg
-            ExerciseGain(
-                exerciseId = notebook.exerciseId,
-                name = notebook.name,
-                muscleGroup = notebook.muscleGroup,
-                firstLoadKg = round2(first),
-                latestLoadKg = round2(latest),
-                deltaKg = round2(latest - first),
-                sessionsCount = chronological.size
-            )
-        }.sortedWith(
-            compareByDescending<ExerciseGain> { it.deltaKg }
-                .thenByDescending { it.sessionsCount }
-                .thenBy { it.name }
-        )
-    }
-
-    fun buildExerciseNotebooks(
+    fun buildProgress(
         sessions: List<LocalSessionEntity>,
         sets: List<LocalSetEntity>,
         cachedExercises: List<CachedExerciseEntity>,
-        zoneId: ZoneId = ZoneId.systemDefault()
-    ): List<ExerciseNotebook> {
-        val completedSessions = sessions
-            .filter { !it.completedAt.isNullOrBlank() }
-            .associateBy { it.id }
+        workoutTitles: Map<String, String>
+    ): StudentProgress {
+        val setsBySession = sets.groupBy { it.sessionId }
+        // Da mais antiga para a mais recente, pelo instante; só as concluídas com série.
+        val counted = sessions
+            .filter { !it.completedAt.isNullOrBlank() && it.id in setsBySession }
+            .sortedBy { VittaFormatters.parseInstant(it.startedAt) ?: Instant.EPOCH }
+        val meta = cachedExercises.associateBy { it.id }
+        val exercises = buildExercises(counted, setsBySession, meta)
 
-        val exerciseMeta = cachedExercises.associateBy { it.id }
-
-        return sets
-            .filter { it.sessionId in completedSessions }
-            .groupBy { it.exerciseId }
-            .mapNotNull { (exerciseId, exerciseSets) ->
-                val meta = exerciseMeta[exerciseId]
-                val entries = exerciseSets
-                    .groupBy { it.sessionId }
-                    .mapNotNull { (sessionId, sessionSets) ->
-                        val session = completedSessions[sessionId] ?: return@mapNotNull null
-                        val ordered = sessionSets.sortedBy { it.setNumber }
-                        val maxLoad = ordered.maxOfOrNull { it.loadKg } ?: 0.0
-                        val rpeList = ordered.mapNotNull { it.rpe }
-                        val avgRpe = if (rpeList.isNotEmpty()) {
-                            round1(rpeList.average())
-                        } else {
-                            null
-                        }
-                        val dateLabel = parseLocalDate(session.startedAt, zoneId)
-                            ?.format(dateLabelFormatter)
-                            ?: session.startedAt.take(10)
-
-                        NotebookEntry(
-                            sessionId = sessionId,
-                            dateLabel = dateLabel,
-                            startedAt = session.startedAt,
-                            maxLoadKg = round2(maxLoad),
-                            avgRpe = avgRpe,
-                            sets = ordered.map { set ->
-                                NotebookSetSummary(
-                                    setNumber = set.setNumber,
-                                    loadKg = round2(set.loadKg),
-                                    reps = set.reps,
-                                    rpe = set.rpe,
-                                    notes = set.notes
-                                )
-                            }
-                        )
-                    }
-                    .sortedByDescending { it.startedAt }
-
-                if (entries.isEmpty()) return@mapNotNull null
-
-                ExerciseNotebook(
-                    exerciseId = exerciseId,
-                    name = meta?.name ?: "Exercício",
-                    muscleGroup = meta?.muscleGroup.orEmpty(),
-                    entries = entries
+        val titles = counted.associate { it.id to (it.workoutId?.let(workoutTitles::get) ?: it.title) }
+        val workouts = counted
+            .groupBy { titleKey(titles.getValue(it.id)) }
+            .map { (key, group) ->
+                val groupExercises = buildExercises(group, setsBySession, meta)
+                val summary = summarize(group.size, groupExercises)
+                ProgressWorkoutDto(
+                    key = key,
+                    title = titles.getValue(group.last().id),
+                    lastSessionAt = group.last().startedAt,
+                    sessionsCount = summary.sessionsCount,
+                    avgRpe = summary.avgRpe,
+                    progressPct = summary.progressPct,
+                    exercises = groupExercises
                 )
             }
-            .sortedWith(
-                compareByDescending<ExerciseNotebook> { it.entries.size }
-                    .thenBy { it.name }
+            .sortedByDescending { VittaFormatters.parseInstant(it.lastSessionAt) ?: Instant.EPOCH }
+
+        return StudentProgress(summarize(counted.size, exercises), workouts, exercises)
+    }
+
+    /** `sessions` já vem em ordem cronológica. */
+    private fun buildExercises(
+        sessions: List<LocalSessionEntity>,
+        setsBySession: Map<String, List<LocalSetEntity>>,
+        meta: Map<String, CachedExerciseEntity>
+    ): List<ProgressExerciseDto> {
+        val series = LinkedHashMap<String, MutableList<ProgressSeriesPointDto>>()
+        for (session in sessions) {
+            val byExercise = setsBySession[session.id].orEmpty()
+                .sortedBy { it.setNumber }
+                .groupBy { it.exerciseId }
+            for ((exerciseId, exerciseSets) in byExercise) {
+                series.getOrPut(exerciseId) { mutableListOf() } += ProgressSeriesPointDto(
+                    sessionId = session.id,
+                    dateLabel = VittaFormatters.formatDay(session.startedAt),
+                    startedAt = session.startedAt,
+                    maxLoadKg = round2(exerciseSets.maxOf { it.loadKg }),
+                    avgRpe = average1(exerciseSets.mapNotNull { it.rpe?.toDouble() }),
+                    painFlag = session.painFlag,
+                    sets = exerciseSets.map {
+                        ProgressSetDto(it.setNumber, round2(it.loadKg), it.reps, it.rpe, it.notes)
+                    }
+                )
+            }
+        }
+
+        val collator = Collator.getInstance(Locale("pt", "BR"))
+        return series.map { (exerciseId, points) ->
+            val first = points.first().maxLoadKg
+            val latest = points.last().maxLoadKg
+            ProgressExerciseDto(
+                exerciseId = exerciseId,
+                name = meta[exerciseId]?.name ?: "Exercício",
+                muscleGroup = meta[exerciseId]?.muscleGroup.orEmpty(),
+                sessionsCount = points.size,
+                firstLoadKg = first,
+                latestLoadKg = latest,
+                deltaKg = round2(latest - first),
+                avgRpe = average1(points.mapNotNull { it.avgRpe }),
+                series = points
             )
+        }.sortedWith(
+            compareByDescending<ProgressExerciseDto> { it.sessionsCount }
+                .thenComparator { a, b -> collator.compare(a.name, b.name) }
+        )
+    }
+
+    private fun summarize(sessionsCount: Int, exercises: List<ProgressExerciseDto>): ProgressSummaryDto {
+        val rpes = exercises.flatMap { exercise ->
+            exercise.series.flatMap { point -> point.sets.mapNotNull { it.rpe?.toDouble() } }
+        }
+        val changes = exercises
+            .filter { it.series.size >= 2 && it.firstLoadKg > 0 }
+            .map { (it.latestLoadKg - it.firstLoadKg) / it.firstLoadKg * 100 }
+        return ProgressSummaryDto(sessionsCount, average1(rpes), average1(changes))
     }
 }

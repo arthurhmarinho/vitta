@@ -2,6 +2,8 @@ package com.vitta.app.util
 
 import com.vitta.app.data.local.WeightUnit
 import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -80,6 +82,30 @@ object VittaFormatters {
     fun formatDeltaWithUnit(deltaKg: Double, unit: WeightUnit = WeightUnit.KG): String {
         val prefix = if (deltaKg > 0.001) "+" else if (deltaKg < -0.001) "-" else ""
         return "$prefix${formatLoadWithUnit(abs(deltaKg), unit)}"
+    }
+
+    /** "+12,5%", "-3%", "0%" ou "—". */
+    fun formatPct(value: Double?): String {
+        if (value == null) return "—"
+        val digits = DecimalFormat("#,##0.#", DecimalFormatSymbols(ptBr))
+            .apply { roundingMode = RoundingMode.HALF_UP }
+            .format(abs(value))
+        val sign = if (digits == "0") "" else if (value > 0) "+" else "-"
+        return "$sign$digits%"
+    }
+
+    /** PSE com 1 casa; nulo = "—". */
+    fun formatRpe(value: Double?): String = if (value == null) "—" else String.format(ptBr, "%.1f", value)
+
+    /** "23.12" no fuso do aparelho; com o ano ("23.12.25") quando não é o atual. */
+    fun formatDay(
+        iso: String,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val date = parseInstant(iso)?.atZone(zoneId)?.toLocalDate() ?: return iso.take(10)
+        val pattern = if (date.year == today.year) "dd.MM" else "dd.MM.yy"
+        return date.format(DateTimeFormatter.ofPattern(pattern, ptBr))
     }
 
     fun formatShortDate(date: LocalDate = LocalDate.now()): String {

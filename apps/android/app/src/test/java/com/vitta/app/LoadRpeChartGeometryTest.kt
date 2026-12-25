@@ -25,8 +25,19 @@ class LoadRpeChartGeometryTest {
         assertTrue(kgBounds.minLoad < 80.0)
         assertTrue(kgBounds.maxLoad > 90.0)
         assertTrue(lbBounds.minLoad > kgBounds.maxLoad)
-        assertEquals(5.0, kgBounds.minRpe, 0.001)
+        assertEquals(6.0, kgBounds.minRpe, 0.001)
         assertEquals(10.0, kgBounds.maxRpe, 0.001)
+    }
+
+    @Test
+    fun `piso do PSE segue o menor valor`() {
+        fun floorFor(rpe: Double?) =
+            LoadRpeChartGeometry.computeBounds(listOf(LoadRpePoint("s", "01.12", 60.0, rpe))).minRpe
+        assertEquals(6.0, floorFor(null), 0.0)
+        assertEquals(6.0, floorFor(8.0), 0.0)
+        assertEquals(4.0, floorFor(5.0), 0.0)
+        assertEquals(4.0, floorFor(4.0), 0.0)
+        assertEquals(2.0, floorFor(3.5), 0.0)
     }
 
     @Test
